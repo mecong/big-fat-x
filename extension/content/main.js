@@ -30,7 +30,7 @@
 
   function scheduleScan(delayMs) {
     if (scanTimer) clearTimeout(scanTimer);
-    scanTimer = setTimeout(runScan, typeof delayMs === "number" ? delayMs : 120);
+    scanTimer = setTimeout(runScan, typeof delayMs === "number" ? delayMs : 250);
   }
 
   function scheduleReposition() {
@@ -53,7 +53,7 @@
         }
         return true;
       });
-      if (relevant) scheduleScan(120);
+      if (relevant) scheduleScan(250);
     });
 
     observer.observe(document.body, {

@@ -403,6 +403,7 @@
   }
 
   function onWindowMessage(event) {
+    if (event.source !== global.parent) return;
     if (!event.data || event.data.type !== "BFX_TRIGGER_ESC") return;
     if (!currentSettings || !currentSettings.enabled || !currentSettings.escEnabled) {
       return;

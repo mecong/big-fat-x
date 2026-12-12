@@ -49,36 +49,51 @@
     return rect.width > 0 && rect.height > 0;
   }
 
-  function querySelectorAllDeep(root, selector, maxDepth = 4) {
-    const out = [];
+  function collectSearchRoots(root, maxDepth = 4) {
+    const roots = [];
     const seen = new Set();
 
     function walk(node, depth) {
-      if (!node || depth > maxDepth) return;
+      if (!node || depth > maxDepth || seen.has(node)) return;
       if (node.nodeType === 1 && isOurHost(node)) return;
+      if (typeof node.querySelectorAll !== "function") return;
 
-      if (typeof node.querySelectorAll === "function") {
-        try {
-          node.querySelectorAll(selector).forEach((el) => {
-            if (!seen.has(el) && !isOurHost(el)) {
-              seen.add(el);
-              out.push(el);
-            }
-          });
-        } catch (_err) {}
+      seen.add(node);
+      roots.push(node);
 
-        const all = node.querySelectorAll("*");
-        for (let i = 0; i < all.length; i += 1) {
-          const child = all[i];
-          if (child.shadowRoot && !isOurHost(child)) {
-            walk(child.shadowRoot, depth + 1);
-          }
+      const all = node.querySelectorAll("*");
+      for (let i = 0; i < all.length; i += 1) {
+        const child = all[i];
+        if (child.shadowRoot && !isOurHost(child)) {
+          walk(child.shadowRoot, depth + 1);
         }
       }
     }
 
     walk(root, 0);
+    return roots;
+  }
+
+  function querySelectorAllInRoots(roots, selector) {
+    const out = [];
+    const seen = new Set();
+
+    for (let i = 0; i < roots.length; i += 1) {
+      try {
+        roots[i].querySelectorAll(selector).forEach((el) => {
+          if (!seen.has(el) && !isOurHost(el)) {
+            seen.add(el);
+            out.push(el);
+          }
+        });
+      } catch (_err) {}
+    }
+
     return out;
+  }
+
+  function querySelectorAllDeep(root, selector, maxDepth = 4) {
+    return querySelectorAllInRoots(collectSearchRoots(root, maxDepth), selector);
   }
 
   function hasScrollLock() {
@@ -213,59 +228,57 @@
     }
   }
 
-  function collectOverlayContainers() {
+  const OVERLAY_SELECTOR = [
+    '[role="dialog"]',
+    '[aria-modal="true"]',
+    "dialog[open]",
+    '[class*="modal" i]',
+    '[id*="modal" i]',
+    '[class*="popup" i]',
+    '[id*="popup" i]',
+    '[class*="cookie" i]',
+    '[id*="cookie" i]',
+    '[class*="consent" i]',
+    '[id*="consent" i]',
+    '[class*="banner" i]',
+    '[id*="banner" i]',
+    '[class*="overlay" i]',
+    '[class*="newsletter" i]',
+    '[class*="popover" i]',
+    '[class*="notify" i]',
+    '[class*="notification" i]',
+    '[class*="toast" i]',
+    '[class*="push" i]',
+    '[id*="push" i]',
+    '[style*="fixed" i]',
+    '[style*="z-index" i]'
+  ].join(",");
+
+  function collectOverlayContainers(docRoots) {
+    const roots = docRoots || collectSearchRoots(document);
     const candidates = new Set();
     const dialogSet = new Set();
 
-    querySelectorAllDeep(
-      document,
-      '[role="dialog"], [aria-modal="true"], dialog[open]'
-    ).forEach((el) => {
+    querySelectorAllInRoots(roots, OVERLAY_SELECTOR).forEach((el) => {
       candidates.add(el);
-      dialogSet.add(el);
-
-      const r = el.getBoundingClientRect();
-      if (r.width < 120 || r.height < 36) {
-        // 0x0 dialog wrapper whose children are position: fixed/absolute
-        Array.from(el.children).forEach((child) => {
-          if (isOurHost(child)) return;
-          candidates.add(child);
-          dialogSet.add(child);
-          Array.from(child.children).forEach((grandChild) => {
-            if (!isOurHost(grandChild)) {
-              candidates.add(grandChild);
-              dialogSet.add(grandChild);
-            }
+      if (el.matches('[role="dialog"], [aria-modal="true"], dialog[open]')) {
+        dialogSet.add(el);
+        const r = el.getBoundingClientRect();
+        if (r.width < 120 || r.height < 36) {
+          // 0x0 dialog wrapper whose children are position: fixed/absolute
+          Array.from(el.children).forEach((child) => {
+            if (isOurHost(child)) return;
+            candidates.add(child);
+            dialogSet.add(child);
+            Array.from(child.children).forEach((grandChild) => {
+              if (!isOurHost(grandChild)) {
+                candidates.add(grandChild);
+                dialogSet.add(grandChild);
+              }
+            });
           });
-        });
+        }
       }
-    });
-
-    const keywordSelectors = [
-      '[class*="modal" i]',
-      '[id*="modal" i]',
-      '[class*="popup" i]',
-      '[id*="popup" i]',
-      '[class*="cookie" i]',
-      '[id*="cookie" i]',
-      '[class*="consent" i]',
-      '[id*="consent" i]',
-      '[class*="banner" i]',
-      '[id*="banner" i]',
-      '[class*="overlay" i]',
-      '[class*="newsletter" i]',
-      '[class*="popover" i]',
-      '[class*="notify" i]',
-      '[class*="notification" i]',
-      '[class*="toast" i]',
-      '[class*="push" i]',
-      '[id*="push" i]',
-      '[style*="fixed" i]',
-      '[style*="z-index" i]'
-    ].join(",");
-
-    querySelectorAllDeep(document, keywordSelectors).forEach((el) => {
-      candidates.add(el);
     });
 
     if (document.body) {
@@ -733,8 +746,9 @@
     return target;
   }
 
-  function findCloseButtons() {
-    const containers = collectOverlayContainers();
+  function findCloseButtons(docRoots) {
+    const roots = docRoots || collectSearchRoots(document);
+    const containers = collectOverlayContainers(roots);
     const matches = [];
     const seenTargets = new Set();
 
@@ -770,8 +784,8 @@
     // Standalone pass: catch fixed close buttons mounted directly on body
     // (e.g., floating video player close buttons separate from the player container).
     const matchedContainers = matches.map((m) => m.container);
-    const standaloneCandidates = querySelectorAllDeep(
-      document,
+    const standaloneCandidates = querySelectorAllInRoots(
+      roots,
       "button, [role='button'], a"
     );
     standaloneCandidates.forEach((el) => {
@@ -828,8 +842,9 @@
   }
 
   function getDiagnostics() {
-    const containers = collectOverlayContainers();
-    const matches = findCloseButtons();
+    const roots = collectSearchRoots(document);
+    const containers = collectOverlayContainers(roots);
+    const matches = findCloseButtons(roots);
     const matchedByContainer = new Map(matches.map((m) => [m.container, m]));
 
     const containerReports = containers.map(({ container, isStrongModal }) => {
