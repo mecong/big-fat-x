@@ -14,6 +14,8 @@
   let activeItems = []; // { target, container, btn }
   let escBound = false;
   let lastEscMsgAt = 0;
+  let settleRafId = null;
+  let settleUntil = 0;
 
   const BASE_CSS = `
     :host {
@@ -356,10 +358,7 @@
           ? global.BFXDetector.getDiagnostics()
           : { host: global.location ? global.location.hostname : "" };
       if (global.BFXSettings && typeof global.BFXSettings.buildReportUrl === "function") {
-        const url = global.BFXSettings.buildReportUrl(
-          diag,
-          t("reportReasonFalsePositive")
-        );
+        const url = global.BFXSettings.buildReportUrl(diag, t("reportReasonFalsePositive"));
         global.open(url, "_blank", "noopener");
       }
       hideToast();
@@ -427,11 +426,7 @@
           ? item.container
           : item.target;
       let parent = hideEl && hideEl.parentElement;
-      while (
-        parent &&
-        parent !== document.body &&
-        parent !== document.documentElement
-      ) {
+      while (parent && parent !== document.body && parent !== document.documentElement) {
         const pStyle = global.getComputedStyle(parent);
         const pRect = parent.getBoundingClientRect();
         const isBackdropWrapper =
@@ -465,10 +460,7 @@
           ? global.BFXDetector.getDiagnostics()
           : { host: global.location ? global.location.hostname : "" };
       if (global.BFXSettings && typeof global.BFXSettings.buildReportUrl === "function") {
-        const url = global.BFXSettings.buildReportUrl(
-          diag,
-          t("reportReasonClickIgnored")
-        );
+        const url = global.BFXSettings.buildReportUrl(diag, t("reportReasonClickIgnored"));
         global.open(url, "_blank", "noopener");
       }
       hideToast();
@@ -591,7 +583,9 @@
     }
     if (
       activeEl.closest &&
-      activeEl.closest('[role="combobox"], [role="listbox"], [role="menu"], [contenteditable="true"]')
+      activeEl.closest(
+        '[role="combobox"], [role="listbox"], [role="menu"], [contenteditable="true"]'
+      )
     ) {
       return true;
     }
@@ -656,11 +650,7 @@
     if (!closedSync) {
       setTimeout(() => {
         if (!isElementStillVisible(target)) return;
-        if (
-          item.container &&
-          item.container !== target &&
-          !isElementStillVisible(item.container)
-        ) {
+        if (item.container && item.container !== target && !isElementStillVisible(item.container)) {
           return;
         }
         showClickFailedToast(item);
@@ -726,13 +716,12 @@
   }
 
   function createButtonElement(item, settings, withPulse) {
-    const palette =
-      (global.BFXSettings && global.BFXSettings.PALETTES[settings.palette]) || {
-        bg: "#F59E0B",
-        fg: "#111827",
-        ring: "#FFFFFF",
-        lip: "#B45309"
-      };
+    const palette = (global.BFXSettings && global.BFXSettings.PALETTES[settings.palette]) || {
+      bg: "#F59E0B",
+      fg: "#111827",
+      ring: "#FFFFFF",
+      lip: "#B45309"
+    };
 
     const btn = document.createElement("button");
     btn.type = "button";
@@ -779,12 +768,7 @@
   }
 
   function isTargetOccluded(target, x, y) {
-    if (
-      x < 0 ||
-      y < 0 ||
-      x > global.innerWidth ||
-      y > global.innerHeight
-    ) {
+    if (x < 0 || y < 0 || x > global.innerWidth || y > global.innerHeight) {
       return true;
     }
 
@@ -837,11 +821,9 @@
 
     const vv = global.visualViewport;
     const minX = (vv ? vv.offsetLeft : 0) + size / 2 + 10;
-    const maxX =
-      (vv ? vv.offsetLeft + vv.width : global.innerWidth) - size / 2 - 10;
+    const maxX = (vv ? vv.offsetLeft + vv.width : global.innerWidth) - size / 2 - 10;
     const minY = (vv ? vv.offsetTop : 0) + size / 2 + 10;
-    const maxY =
-      (vv ? vv.offsetTop + vv.height : global.innerHeight) - size / 2 - 10;
+    const maxY = (vv ? vv.offsetTop + vv.height : global.innerHeight) - size / 2 - 10;
 
     const rawCx = rect.left + rect.width / 2;
     const rawCy = rect.top + rect.height / 2;
@@ -886,6 +868,7 @@
     const nextItems = [];
     const nextTargets = new Set();
 
+    let hasNewItem = false;
     matches.forEach((match) => {
       nextTargets.add(match.target);
       const existing = prevByTarget.get(match.target);
@@ -897,6 +880,7 @@
       }
 
       const isNew = !existing;
+      if (isNew) hasNewItem = true;
       const item = {
         target: match.target,
         container: match.container,
@@ -919,6 +903,38 @@
 
     activeItems = nextItems;
     lastSettingsSig = sig;
+    if (activeItems.length === 0) {
+      stopSettleLoop();
+    } else if (hasNewItem) {
+      startSettleLoop();
+    }
+  }
+
+  function stopSettleLoop() {
+    if (settleRafId !== null) {
+      global.cancelAnimationFrame(settleRafId);
+      settleRafId = null;
+    }
+    settleUntil = 0;
+  }
+
+  function startSettleLoop(durationMs = 750) {
+    settleUntil = Math.max(settleUntil, global.performance.now() + durationMs);
+    if (settleRafId !== null) return;
+    const tick = () => {
+      settleRafId = null;
+      if (!currentSettings || activeItems.length === 0) {
+        settleUntil = 0;
+        return;
+      }
+      reposition();
+      if (global.performance.now() < settleUntil) {
+        settleRafId = global.requestAnimationFrame(tick);
+      } else {
+        settleUntil = 0;
+      }
+    };
+    settleRafId = global.requestAnimationFrame(tick);
   }
 
   function reposition() {
@@ -933,6 +949,7 @@
   }
 
   function clear() {
+    stopSettleLoop();
     activeItems = [];
     lastSettingsSig = "";
     if (layerEl) layerEl.innerHTML = "";

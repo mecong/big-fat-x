@@ -364,6 +364,46 @@ async function main() {
       assert(count === 0, `Expected 0 buttons on settings modal, got ${count}`);
     })) && allPassed;
 
+  allPassed =
+    (await runCase(
+      "19. Slide-in drawer (OneTrust-style) repositions Big Fat X to final close button position",
+      async () => {
+        await page.click("#openSlideDrawerBtn");
+        const count = await waitForButtonCount(page, 1);
+        assert(count === 1, `Expected 1 button on slide drawer, got ${count}`);
+        await page.waitForTimeout(550);
+
+        const coords = await page.evaluate(() => {
+          const host = document.querySelector('[data-bfx-host="true"]');
+          const bfxBtn = host && host.shadowRoot && host.shadowRoot.querySelector(".bfx-btn");
+          const targetBtn = document.getElementById("closeSlideDrawerBtn");
+          if (!bfxBtn || !targetBtn) return null;
+          const bRect = bfxBtn.getBoundingClientRect();
+          const tRect = targetBtn.getBoundingClientRect();
+          return {
+            bfxCx: bRect.left + bRect.width / 2,
+            bfxCy: bRect.top + bRect.height / 2,
+            targetCx: tRect.left + tRect.width / 2,
+            targetCy: tRect.top + tRect.height / 2
+          };
+        });
+
+        assert(coords, "Could not read overlay or target coordinates");
+        assert(
+          Math.abs(coords.bfxCx - coords.targetCx) <= 10 &&
+            Math.abs(coords.bfxCy - coords.targetCy) <= 10,
+          `Big Fat X stayed misaligned after slide-in: bfx=(${coords.bfxCx.toFixed(1)}, ${coords.bfxCy.toFixed(1)}) vs target=(${coords.targetCx.toFixed(1)}, ${coords.targetCy.toFixed(1)})`
+        );
+
+        await clickFirstBfxButton(page);
+        await page.waitForTimeout(250);
+        const hidden = await page
+          .locator("#slideDrawer")
+          .evaluate((el) => el.classList.contains("is-hidden"));
+        assert(hidden, "Slide drawer did not close");
+      }
+    )) && allPassed;
+
   await browser.close();
   process.exit(allPassed ? 0 : 1);
 }

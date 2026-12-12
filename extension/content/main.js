@@ -179,6 +179,14 @@
       passive: true
     });
     global.addEventListener("resize", scheduleReposition, { passive: true });
+    document.addEventListener("transitionend", scheduleReposition, {
+      capture: true,
+      passive: true
+    });
+    document.addEventListener("animationend", scheduleReposition, {
+      capture: true,
+      passive: true
+    });
     if (global.visualViewport) {
       global.visualViewport.addEventListener("resize", scheduleReposition, {
         passive: true
@@ -189,11 +197,7 @@
     }
   }
 
-  if (
-    typeof chrome !== "undefined" &&
-    chrome.runtime &&
-    chrome.runtime.onMessage
-  ) {
+  if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.onMessage) {
     chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       if (msg && msg.type === "BFX_GET_DIAGNOSTICS") {
         if (global === global.top && global.BFXDetector) {

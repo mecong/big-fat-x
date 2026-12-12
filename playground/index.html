@@ -659,6 +659,45 @@
         font-weight: 600;
         cursor: pointer;
       }
+
+      /* Scenario 10: OneTrust-style slide-in drawer */
+      .slide-drawer {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 480px;
+        height: 100vh;
+        background: #ffffff;
+        color: #111827;
+        z-index: 950;
+        padding: 24px;
+        box-sizing: border-box;
+        box-shadow: 8px 0 30px rgba(0, 0, 0, 0.25);
+        transform: translateX(-460px);
+        transition: transform 420ms ease-out;
+      }
+
+      .slide-drawer.is-open {
+        transform: translateX(0);
+      }
+
+      .slide-drawer.is-hidden {
+        display: none;
+      }
+
+      .slide-drawer .ot-close-icon {
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        width: 44px;
+        height: 44px;
+        border: none;
+        background: transparent;
+        color: #374151;
+        font-size: 24px;
+        line-height: 1;
+        cursor: pointer;
+      }
     </style>
   </head>
   <body>
@@ -699,6 +738,7 @@
           <button type="button" class="ui-btn" id="openUntrustedClickBtn">Игнорирует синтетический клик</button>
           <button type="button" class="ui-btn" id="openHabrBannerBtn">Промо-баннер (Habr)</button>
           <button type="button" class="ui-btn" id="openSettingsModalBtn">Ловушка: Футер [Закрыть]</button>
+          <button type="button" class="ui-btn" id="openSlideDrawerBtn">Выезжающий drawer (OneTrust)</button>
         </div>
         <div class="status-log" id="statusLog"></div>
       </section>
@@ -915,6 +955,13 @@
       </div>
     </div>
 
+    <!-- Scenario 10: OneTrust-style slide-in drawer -->
+    <div class="slide-drawer is-hidden" id="slideDrawer" role="dialog" aria-modal="true">
+      <button type="button" class="ot-close-icon" id="closeSlideDrawerBtn" aria-label="Close">×</button>
+      <h2 style="margin-top:8px">COOKIE PREFERENCES</h2>
+      <p>Выезжающая панель слева (420ms transition). Big Fat X должен доехать за крестиком в правый верхний угол панели.</p>
+    </div>
+
     <!-- Scenario 9: Habr-style fixed bottom promo banner with close-icon inside tall button & promo card -->
     <svg width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
       <defs>
@@ -981,6 +1028,7 @@
         const untrustedModal = document.getElementById("untrustedClickBackdrop");
         const habrBanner = document.getElementById("habrBannerContainer");
         const settingsModal = document.getElementById("settingsModalBackdrop");
+        const slideDrawer = document.getElementById("slideDrawer");
 
         document.getElementById("closeNewsletterBtn").addEventListener("click", () => {
           newsletter.classList.add("is-hidden");
@@ -1100,6 +1148,18 @@
         });
         document.getElementById("closeSettingsManualBtn").addEventListener("click", () => {
           settingsModal.classList.add("is-hidden");
+        });
+
+        document.getElementById("openSlideDrawerBtn").addEventListener("click", () => {
+          slideDrawer.classList.remove("is-open");
+          slideDrawer.classList.remove("is-hidden");
+          void slideDrawer.offsetWidth;
+          slideDrawer.classList.add("is-open");
+        });
+        document.getElementById("closeSlideDrawerBtn").addEventListener("click", () => {
+          slideDrawer.classList.remove("is-open");
+          slideDrawer.classList.add("is-hidden");
+          setStatus("Закрыт выезжающий drawer!");
         });
 
         document.getElementById("searchClearBtn").addEventListener("click", () => {
