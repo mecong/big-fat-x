@@ -1,0 +1,862 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Полигон Big Fat X</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        background: #f1f5f9;
+        color: #0f172a;
+        padding-top: 64px;
+        padding-bottom: 120px;
+      }
+
+      /* Trap #1: Sticky top navigation header (should NOT be highlighted) */
+      .site-header {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 56px;
+        background: #0f172a;
+        color: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 24px;
+        z-index: 50;
+      }
+
+      .site-header-brand {
+        font-weight: 800;
+        font-size: 16px;
+        letter-spacing: -0.02em;
+      }
+
+      .site-header-actions {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .header-icon-btn {
+        width: 24px;
+        height: 24px;
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        background: transparent;
+        color: #cbd5e1;
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 12px;
+      }
+
+      /* Trap #2: Search bar with clear X button (should NOT be highlighted) */
+      .search-wrap {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+      }
+
+      .search-wrap input {
+        height: 32px;
+        padding: 0 28px 0 10px;
+        border-radius: 8px;
+        border: 1px solid #334155;
+        background: #1e293b;
+        color: #f8fafc;
+        font-size: 13px;
+      }
+
+      .search-clear {
+        position: absolute;
+        right: 6px;
+        width: 18px;
+        height: 18px;
+        border: none;
+        background: transparent;
+        color: #94a3b8;
+        cursor: pointer;
+        font-size: 13px;
+        line-height: 1;
+      }
+
+      .container {
+        max-width: 960px;
+        margin: 24px auto;
+        padding: 0 20px;
+        display: grid;
+        gap: 20px;
+      }
+
+      .card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 14px;
+        padding: 20px;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+      }
+
+      h1, h2 {
+        margin: 0 0 8px;
+      }
+
+      p {
+        margin: 0 0 14px;
+        color: #475569;
+        line-height: 1.5;
+      }
+
+      .controls-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 12px;
+        align-items: end;
+      }
+
+      .control-group {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        font-size: 13px;
+        font-weight: 600;
+      }
+
+      .btn-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .ui-btn {
+        border: 1px solid #cbd5e1;
+        background: #ffffff;
+        color: #0f172a;
+        border-radius: 8px;
+        padding: 8px 14px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      .ui-btn--primary {
+        background: #0f172a;
+        color: #ffffff;
+        border-color: #0f172a;
+      }
+
+      .ui-btn.is-active {
+        background: #f59e0b;
+        border-color: #d97706;
+        color: #111827;
+      }
+
+      .status-log {
+        margin-top: 12px;
+        font-size: 13px;
+        color: #0f766e;
+        font-weight: 600;
+        min-height: 20px;
+      }
+
+      /* Scenario 1: Newsletter modal with tiny 12x12 grey-on-grey X */
+      .modal-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.55);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 1000;
+      }
+
+      .modal-backdrop.is-hidden {
+        display: none;
+      }
+
+      .newsletter-modal {
+        position: relative;
+        width: 360px;
+        background: #e2e8f0;
+        color: #334155;
+        border-radius: 12px;
+        padding: 28px 24px 24px;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+      }
+
+      .tiny-grey-close {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        width: 12px;
+        height: 12px;
+        padding: 0;
+        border: none;
+        background: transparent;
+        color: #94a3b8;
+        font-size: 11px;
+        line-height: 12px;
+        cursor: pointer;
+      }
+
+      /* Scenario 2: Aggressive promo banner over colorful gradient with 10x10 corner X */
+      .promo-popup {
+        position: fixed;
+        right: 24px;
+        top: 84px;
+        width: 300px;
+        padding: 22px;
+        border-radius: 16px;
+        color: #ffffff;
+        background: linear-gradient(135deg, #ec4899, #8b5cf6, #ef4444);
+        box-shadow: 0 18px 40px rgba(236, 72, 153, 0.4);
+        z-index: 900;
+      }
+
+      .promo-popup.is-hidden {
+        display: none;
+      }
+
+      .micro-corner-x {
+        position: absolute;
+        top: 6px;
+        right: 6px;
+        width: 10px;
+        height: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 9px;
+        color: rgba(255, 255, 255, 0.55);
+        cursor: pointer;
+      }
+
+      /* Scenario 3: Bottom cookie consent banner with tiny inline SVG close icon */
+      .cookie-banner {
+        position: fixed;
+        left: 20px;
+        right: 20px;
+        bottom: 16px;
+        max-width: 720px;
+        margin: 0 auto;
+        background: #1e293b;
+        color: #f8fafc;
+        border-radius: 12px;
+        padding: 16px 40px 16px 18px;
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.3);
+        z-index: 800;
+      }
+
+      .cookie-banner.is-hidden {
+        display: none;
+      }
+
+      .cookie-svg-close {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        width: 16px;
+        height: 16px;
+        border: none;
+        background: transparent;
+        color: #64748b;
+        padding: 0;
+        cursor: pointer;
+      }
+
+      /* Scenario 4: Delayed popup */
+      .delayed-popup {
+        position: fixed;
+        left: 24px;
+        top: 84px;
+        width: 280px;
+        background: #ffffff;
+        border: 2px solid #0f172a;
+        border-radius: 12px;
+        padding: 20px;
+        z-index: 950;
+        box-shadow: 0 16px 36px rgba(15, 23, 42, 0.25);
+      }
+
+      .delayed-popup.is-hidden {
+        display: none;
+      }
+
+      .delayed-close {
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        width: 14px;
+        height: 14px;
+        border: none;
+        background: transparent;
+        color: #94a3b8;
+        cursor: pointer;
+        font-size: 12px;
+      }
+
+      /* Scenario 5: Baeldung-style anti-adblock modal (obfuscated ::before/::after X + CTA icon trap) */
+      .anti-adblock-modal {
+        position: relative;
+        width: 520px;
+        max-width: calc(100vw - 32px);
+        background: #ffffff;
+        border-radius: 10px;
+        overflow: hidden;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+      }
+
+      .anti-adblock-header {
+        background: #61b97a;
+        color: #ffffff;
+        padding: 22px 24px;
+        text-align: center;
+        position: relative;
+      }
+
+      .anti-adblock-header h2 {
+        margin: 0;
+        font-size: 20px;
+      }
+
+      .obf-x-trigger {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        width: 20px;
+        height: 20px;
+        background: transparent;
+        border: none;
+        cursor: pointer;
+        padding: 0;
+      }
+
+      .obf-x-trigger::before,
+      .obf-x-trigger::after {
+        content: "";
+        position: absolute;
+        top: 9px;
+        left: 3px;
+        width: 14px;
+        height: 2px;
+        background: #ffffff;
+      }
+
+      .obf-x-trigger::before {
+        transform: rotate(45deg);
+      }
+
+      .obf-x-trigger::after {
+        transform: rotate(-45deg);
+      }
+
+      .anti-adblock-body {
+        padding: 24px;
+        text-align: center;
+      }
+
+      .anti-adblock-actions {
+        display: flex;
+        justify-content: center;
+        gap: 14px;
+        margin-top: 18px;
+      }
+
+      .cta-green {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        background: #61b97a;
+        color: #ffffff;
+        border: none;
+        border-radius: 6px;
+        padding: 11px 22px;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      /* Scenario 6: Animal-ID style promo ribbon (<a class="b"> with .b-close) */
+      .b {
+        position: fixed;
+        top: 66px;
+        left: 0;
+        right: 0;
+        height: 64px;
+        z-index: 9;
+        background: linear-gradient(90deg, #7c3aed, #9333ea);
+        color: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        text-decoration: none;
+        font-weight: 700;
+      }
+
+      .b.is-hidden {
+        display: none;
+      }
+
+      .b-close {
+        width: 24px;
+        height: 24px;
+        position: relative;
+        cursor: pointer;
+      }
+
+      .b-close::before,
+      .b-close::after {
+        content: "";
+        position: absolute;
+        top: 11px;
+        left: 4px;
+        width: 16px;
+        height: 2px;
+        background: #ffffff;
+      }
+
+      .b-close::before {
+        transform: rotate(45deg);
+      }
+
+      .b-close::after {
+        transform: rotate(-45deg);
+      }
+
+      /* Trap #3: Magnific #1 (ESC <span>Close</span> legend in search dialog) */
+      .radix-search-modal {
+        position: relative;
+        width: 560px;
+        max-width: calc(100vw - 32px);
+        background: #18181b;
+        color: #f4f4f5;
+        border: 1px solid #3f3f46;
+        border-radius: 12px;
+        padding: 18px;
+      }
+
+      .radix-footer {
+        margin-top: 180px;
+        display: flex;
+        gap: 12px;
+        font-size: 12px;
+        color: #a1a1aa;
+      }
+
+      /* Trap #4: Magnific #2 (fixed dropdown filter menu with leading SVG icons) */
+      .fixed-dropdown {
+        position: fixed;
+        left: 240px;
+        top: 120px;
+        width: 210px;
+        z-index: 1;
+        background: #18181b;
+        color: #f4f4f5;
+        border: 1px solid #3f3f46;
+        border-radius: 10px;
+        padding: 8px;
+      }
+
+      .fixed-dropdown.is-hidden {
+        display: none;
+      }
+
+      .dd-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 7px 10px;
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 13px;
+      }
+
+      .dd-left {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      /* Trap #5: RussianFood-style consent dialog (non-interactive fc-stack-icon bullets) */
+      .fc-dialog {
+        position: relative;
+        width: 440px;
+        max-width: calc(100vw - 32px);
+        background: #ffffff;
+        color: #1f2937;
+        border-radius: 12px;
+        padding: 24px;
+      }
+
+      .fc-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin: 14px 0;
+      }
+
+      .fc-stack-icon {
+        width: 28px;
+        height: 28px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="site-header-brand">Тестовый сайт · Ловушка шапки</div>
+      <div class="site-header-actions">
+        <div class="search-wrap">
+          <input type="search" id="searchInput" placeholder="Поиск (ловушка)..." value="скидки" />
+          <button type="button" class="search-clear" id="searchClearBtn" aria-label="Очистить поиск">×</button>
+        </div>
+        <button type="button" class="header-icon-btn" aria-label="Меню">×</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <section class="card">
+        <h1>Полигон Big Fat X</h1>
+        <p>
+          Эта страница напрямую подключает скрипты расширения, чтобы вы могли сразу
+          проверить работу эвристики, внешнего вида кнопки, клавиши <code>Esc</code> и
+          правого клика («Скрыть эту кнопку»). Ловушки в шапке и поиске не должны
+          подсвечиваться.
+        </p>
+
+        <div class="btn-row">
+          <button type="button" class="ui-btn ui-btn--primary" id="openNewsletterBtn">Показать модалку рассылки</button>
+          <button type="button" class="ui-btn ui-btn--primary" id="openPromoBtn">Показать промо-баннер</button>
+          <button type="button" class="ui-btn ui-btn--primary" id="openCookieBtn">Показать cookie-баннер</button>
+          <button type="button" class="ui-btn" id="openDelayedBtn">Отложенный попап (1.5 сек)</button>
+          <button type="button" class="ui-btn" id="openAdblockBtn">Анти-адблок (как на Baeldung)</button>
+          <button type="button" class="ui-btn" id="openRibbonBtn">Промо-лента (Animal-ID)</button>
+          <button type="button" class="ui-btn" id="openRadixBtn">Ловушка: ESC Close (Magnific)</button>
+          <button type="button" class="ui-btn" id="openDropdownBtn">Ловушка: Меню с иконками</button>
+          <button type="button" class="ui-btn" id="openConsentBtn">Ловушка: Буллиты (RussianFood)</button>
+        </div>
+        <div class="status-log" id="statusLog"></div>
+      </section>
+
+      <section class="card">
+        <h2>Живые настройки кнопки</h2>
+        <div class="controls-grid">
+          <div class="control-group">
+            <span>Пресет</span>
+            <div class="btn-row" id="pgPresets">
+              <button type="button" class="ui-btn" data-preset="balance">Баланс</button>
+              <button type="button" class="ui-btn" data-preset="finger">Крупный</button>
+              <button type="button" class="ui-btn" data-preset="contrast">AAA</button>
+              <button type="button" class="ui-btn" data-preset="minimal">Рамка</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <span>Форма</span>
+            <div class="btn-row" id="pgShapes">
+              <button type="button" class="ui-btn" data-shape="keycap">Клавиша</button>
+              <button type="button" class="ui-btn" data-shape="loupe">Линза</button>
+              <button type="button" class="ui-btn" data-shape="frame">Рамка</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <span>Палитра</span>
+            <div class="btn-row" id="pgPalettes">
+              <button type="button" class="ui-btn" data-palette="amber">Янтарь</button>
+              <button type="button" class="ui-btn" data-palette="coral">Коралл</button>
+              <button type="button" class="ui-btn" data-palette="indigo">Индиго</button>
+              <button type="button" class="ui-btn" data-palette="high-contrast">AAA</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label for="pgSize">Размер: <span id="pgSizeVal">42</span> px</label>
+            <input type="range" id="pgSize" min="32" max="64" step="2" value="42" />
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Scenario 1: Newsletter modal -->
+    <div class="modal-backdrop" id="newsletterBackdrop" role="dialog" aria-modal="true">
+      <div class="newsletter-modal">
+        <button type="button" class="tiny-grey-close" id="closeNewsletterBtn" aria-label="Close">×</button>
+        <h2>Подпишитесь на рассылку!</h2>
+        <p>Здесь серый крестик 12×12 px на сером фоне. Попробуйте нажать по кнопке Big Fat X или клавишу Esc.</p>
+      </div>
+    </div>
+
+    <!-- Scenario 2: Aggressive promo banner -->
+    <aside class="promo-popup" id="promoPopup">
+      <span class="micro-corner-x" id="closePromoBtn" role="button" tabindex="0">✕</span>
+      <h2>Скидка 90% только сейчас!</h2>
+      <p style="color: rgba(255,255,255,0.9); margin-bottom: 0;">
+        Микро-крестик 10×10 px сливается с ярким градиентом.
+      </p>
+    </aside>
+
+    <!-- Scenario 3: Cookie consent banner -->
+    <div class="cookie-banner" id="cookieBanner">
+      <button type="button" class="cookie-svg-close" id="closeCookieBtn" title="Закрыть">
+        <svg viewBox="0 0 16 16" width="16" height="16" stroke="currentColor" stroke-width="1.5">
+          <line x1="3" y1="3" x2="13" y2="13"></line>
+          <line x1="13" y1="3" x2="3" y2="13"></line>
+        </svg>
+      </button>
+      <strong>Мы используем cookies</strong> — маленький SVG-крестик спрятан в правом верхнем углу.
+    </div>
+
+    <!-- Scenario 4: Delayed popup -->
+    <div class="delayed-popup is-hidden" id="delayedPopup" role="dialog">
+      <button type="button" class="delayed-close" id="closeDelayedBtn">✖</button>
+      <strong>Отложенное окно</strong>
+      <p style="margin: 8px 0 0;">Появилось через 1.5 сек, поймано через MutationObserver.</p>
+    </div>
+
+    <!-- Scenario 5: Baeldung-style anti-adblock modal -->
+    <div class="modal-backdrop is-hidden" id="adblockBackdrop" role="dialog" aria-modal="true">
+      <div class="anti-adblock-modal">
+        <div class="anti-adblock-header">
+          <button type="button" class="obf-x-trigger" id="closeAdblockBtn"></button>
+          <h2>Looks like your ad blocker is on.</h2>
+        </div>
+        <div class="anti-adblock-body">
+          <p>Крестик в шапке без текста (нарисован через <code>::before/::after</code>), а внутри широкой кнопки есть SVG-иконка — она не должна подсвечиваться.</p>
+          <div class="anti-adblock-actions">
+            <button type="button" class="cta-green">DISABLE</button>
+            <button type="button" class="cta-green">
+              UPGRADE PRO
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <circle cx="12" cy="12" r="9"></circle>
+                <line x1="9" y1="12" x2="15" y2="12"></line>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Scenario 6: Animal-ID style promo ribbon -->
+    <a href="#promo" class="b is-hidden" id="ribbonBanner">
+      <span>Gift with Premium</span>
+      <div class="b-close" id="closeRibbonBtn"></div>
+    </a>
+
+    <!-- Trap #3: Magnific #1 (ESC Close legend) -->
+    <div class="modal-backdrop is-hidden" id="radixBackdrop">
+      <div class="radix-search-modal" role="dialog" id="radixDialog">
+        <div>Поиск (без кнопки закрытия, только легенда внизу)</div>
+        <div class="radix-footer">
+          <span>ESC</span>
+          <span>Close</span>
+          <button type="button" class="ui-btn" id="closeRadixManualBtn" style="margin-left:auto">Скрыть тест</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Trap #4: Magnific #2 (fixed dropdown filter menu) -->
+    <div class="fixed-dropdown is-hidden" id="dropdownMenu">
+      <label class="dd-item">
+        <span class="dd-left">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" style="cursor:pointer">
+            <rect x="2" y="2" width="5" height="5"></rect>
+            <rect x="9" y="2" width="5" height="5"></rect>
+          </svg>
+          <span class="text-xs">All Images</span>
+        </span>
+        <input type="radio" name="dd" checked />
+      </label>
+      <label class="dd-item">
+        <span class="dd-left"><span>Vectors</span></span>
+        <input type="radio" name="dd" />
+      </label>
+      <button type="button" class="ui-btn" id="closeDropdownManualBtn" style="width:100%;margin-top:6px">Скрыть тест</button>
+    </div>
+
+    <!-- Trap #5: RussianFood-style consent dialog -->
+    <div class="modal-backdrop is-hidden" id="consentBackdrop">
+      <div class="fc-dialog" role="dialog" id="consentDialog">
+        <h3>This site asks for consent to use your data</h3>
+        <div class="fc-row">
+          <div class="fc-stack-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+              <circle cx="12" cy="12" r="8"></circle>
+            </svg>
+          </div>
+          <span>Personalised advertising and content</span>
+        </div>
+        <button type="button" class="ui-btn" id="closeConsentManualBtn">Скрыть тест</button>
+      </div>
+    </div>
+
+    <script src="../extension/shared/i18n.js"></script>
+    <script src="../extension/shared/settings.js"></script>
+    <script src="../extension/content/detector.js"></script>
+    <script src="../extension/content/overlay.js"></script>
+    <script src="../extension/content/main.js"></script>
+
+    <script>
+      (function () {
+        const log = document.getElementById("statusLog");
+        function setStatus(msg) {
+          log.textContent = msg;
+        }
+
+        const newsletter = document.getElementById("newsletterBackdrop");
+        const promo = document.getElementById("promoPopup");
+        const cookie = document.getElementById("cookieBanner");
+        const delayed = document.getElementById("delayedPopup");
+        const adblock = document.getElementById("adblockBackdrop");
+        const ribbon = document.getElementById("ribbonBanner");
+        const radix = document.getElementById("radixBackdrop");
+        const dropdown = document.getElementById("dropdownMenu");
+        const consent = document.getElementById("consentBackdrop");
+
+        document.getElementById("closeNewsletterBtn").addEventListener("click", () => {
+          newsletter.classList.add("is-hidden");
+          setStatus("Закрыта модалка рассылки через родной крестик!");
+        });
+        document.getElementById("openNewsletterBtn").addEventListener("click", () => {
+          newsletter.classList.remove("is-hidden");
+        });
+
+        document.getElementById("closePromoBtn").addEventListener("click", () => {
+          promo.classList.add("is-hidden");
+          setStatus("Закрыт промо-баннер!");
+        });
+        document.getElementById("openPromoBtn").addEventListener("click", () => {
+          promo.classList.remove("is-hidden");
+        });
+
+        document.getElementById("closeCookieBtn").addEventListener("click", () => {
+          cookie.classList.add("is-hidden");
+          setStatus("Закрыт cookie-баннер!");
+        });
+        document.getElementById("openCookieBtn").addEventListener("click", () => {
+          cookie.classList.remove("is-hidden");
+        });
+
+        document.getElementById("closeDelayedBtn").addEventListener("click", () => {
+          delayed.classList.add("is-hidden");
+          setStatus("Закрыт отложенный попап!");
+        });
+        document.getElementById("openDelayedBtn").addEventListener("click", () => {
+          setStatus("Ждём 1.5 сек...");
+          setTimeout(() => {
+            delayed.classList.remove("is-hidden");
+            setStatus("Отложенный попап появился!");
+          }, 1500);
+        });
+
+        document.getElementById("closeAdblockBtn").addEventListener("click", () => {
+          adblock.classList.add("is-hidden");
+          setStatus("Закрыта анти-адблок модалка!");
+        });
+        document.getElementById("openAdblockBtn").addEventListener("click", () => {
+          adblock.classList.remove("is-hidden");
+        });
+
+        document.getElementById("closeRibbonBtn").addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          ribbon.classList.add("is-hidden");
+          setStatus("Закрыта промо-лента!");
+        });
+        document.getElementById("openRibbonBtn").addEventListener("click", () => {
+          ribbon.classList.remove("is-hidden");
+        });
+
+        document.getElementById("openRadixBtn").addEventListener("click", () => {
+          radix.classList.remove("is-hidden");
+        });
+        document.getElementById("closeRadixManualBtn").addEventListener("click", () => {
+          radix.classList.add("is-hidden");
+        });
+
+        document.getElementById("openDropdownBtn").addEventListener("click", () => {
+          dropdown.classList.remove("is-hidden");
+        });
+        document.getElementById("closeDropdownManualBtn").addEventListener("click", () => {
+          dropdown.classList.add("is-hidden");
+        });
+
+        document.getElementById("openConsentBtn").addEventListener("click", () => {
+          consent.classList.remove("is-hidden");
+        });
+        document.getElementById("closeConsentManualBtn").addEventListener("click", () => {
+          consent.classList.add("is-hidden");
+        });
+
+        document.getElementById("searchClearBtn").addEventListener("click", () => {
+          document.getElementById("searchInput").value = "";
+          setStatus("Поле поиска очищено.");
+        });
+
+        // Live settings controls
+        const { PRESETS, load, save, subscribe } = window.BFXSettings;
+        const sizeInput = document.getElementById("pgSize");
+        const sizeVal = document.getElementById("pgSizeVal");
+
+        function syncControls(s) {
+          sizeInput.value = s.size;
+          sizeVal.textContent = s.size;
+          document.querySelectorAll("#pgPresets [data-preset]").forEach((b) => {
+            b.classList.toggle("is-active", b.dataset.preset === s.preset);
+          });
+          document.querySelectorAll("#pgShapes [data-shape]").forEach((b) => {
+            b.classList.toggle("is-active", b.dataset.shape === s.shape);
+          });
+          document.querySelectorAll("#pgPalettes [data-palette]").forEach((b) => {
+            b.classList.toggle("is-active", b.dataset.palette === s.palette);
+          });
+        }
+
+        document.getElementById("pgPresets").addEventListener("click", (e) => {
+          const btn = e.target.closest("[data-preset]");
+          if (!btn) return;
+          const p = PRESETS[btn.dataset.preset];
+          if (!p) return;
+          save({
+            preset: btn.dataset.preset,
+            size: p.size,
+            shape: p.shape,
+            palette: p.palette,
+            pulse: p.pulse,
+            escEnabled: p.escEnabled,
+            showEscBadge: p.showEscBadge
+          });
+        });
+
+        document.getElementById("pgShapes").addEventListener("click", (e) => {
+          const btn = e.target.closest("[data-shape]");
+          if (!btn) return;
+          save({ preset: "custom", shape: btn.dataset.shape });
+        });
+
+        document.getElementById("pgPalettes").addEventListener("click", (e) => {
+          const btn = e.target.closest("[data-palette]");
+          if (!btn) return;
+          save({ preset: "custom", palette: btn.dataset.palette });
+        });
+
+        sizeInput.addEventListener("input", () => {
+          save({ preset: "custom", size: Number(sizeInput.value) });
+        });
+
+        load().then(syncControls);
+        subscribe(syncControls);
+      })();
+    </script>
+  </body>
+</html>

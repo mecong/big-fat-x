@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Big Fat X</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="header">
+        <div class="brand">
+          <img src="../icons/icon48.png" alt="Big Fat X" class="brand-icon" />
+          <div>
+            <h1 class="brand-title">Big Fat X</h1>
+            <p class="brand-sub" data-i18n="popupSub">Крупные крестики для модалок</p>
+          </div>
+        </div>
+        <label class="switch" data-i18n-title="toggleTitle" title="Включить или выключить расширение">
+          <input type="checkbox" id="enabledToggle" />
+          <span class="slider"></span>
+        </label>
+      </header>
+
+      <div class="site-bar" id="siteBar">
+        <span class="site-host" id="siteHost" data-i18n="currentSite">Текущий сайт</span>
+        <button type="button" class="site-toggle" id="siteToggleBtn" data-i18n="statusOn">Вкл</button>
+      </div>
+
+      <section class="preview-card" data-i18n-aria="previewAria" aria-label="Предпросмотр кнопки">
+        <div class="preview-split">
+          <div class="preview-half preview-light"></div>
+          <div class="preview-half preview-dark"></div>
+        </div>
+        <div class="preview-stage">
+          <div class="preview-btn" id="previewBtn"></div>
+        </div>
+        <span class="preview-caption" id="previewCaption">42 px · Линза</span>
+      </section>
+
+      <section class="section">
+        <div class="section-label" data-i18n="sectionPresets">Пресеты</div>
+        <div class="preset-grid" id="presetGrid">
+          <button type="button" class="chip" data-preset="balance" data-i18n="presetBalance">Баланс</button>
+          <button type="button" class="chip" data-preset="finger" data-i18n="presetFinger">Крупный</button>
+          <button type="button" class="chip" data-preset="contrast" data-i18n="presetContrast">Контраст AAA</button>
+          <button type="button" class="chip" data-preset="minimal" data-i18n="presetMinimal">Рамка</button>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="row-between">
+          <label class="section-label" for="sizeRange" data-i18n="sectionSize">Размер</label>
+          <span class="value-pill" id="sizeValue">42 px</span>
+        </div>
+        <input type="range" id="sizeRange" min="32" max="64" step="2" />
+      </section>
+
+      <section class="section">
+        <div class="section-label" data-i18n="sectionShape">Форма</div>
+        <div class="segmented" id="shapeGroup">
+          <button type="button" class="seg-btn" data-shape="keycap" data-i18n="shapeKeycap">Клавиша</button>
+          <button type="button" class="seg-btn" data-shape="loupe" data-i18n="shapeLoupe">Линза</button>
+          <button type="button" class="seg-btn" data-shape="frame" data-i18n="shapeFrame">Рамка</button>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section-label" data-i18n="sectionPalette">Палитра</div>
+        <div class="palette-row" id="paletteGroup">
+          <button type="button" class="swatch" data-palette="amber" data-i18n-title="paletteAmber" title="Янтарь"></button>
+          <button type="button" class="swatch" data-palette="coral" data-i18n-title="paletteCoral" title="Коралл"></button>
+          <button type="button" class="swatch" data-palette="indigo" data-i18n-title="paletteIndigo" title="Индиго"></button>
+          <button type="button" class="swatch" data-palette="high-contrast" data-i18n-title="paletteContrast" title="Контраст AAA"></button>
+        </div>
+      </section>
+
+      <section class="section toggles">
+        <label class="toggle-row">
+          <span data-i18n="togglePulse">Импульс при появлении</span>
+          <input type="checkbox" id="pulseToggle" />
+        </label>
+        <label class="toggle-row">
+          <span data-i18n="toggleEsc">Закрывать по Esc</span>
+          <input type="checkbox" id="escToggle" />
+        </label>
+        <label class="toggle-row">
+          <span data-i18n="toggleEscBadge">Бейдж ESC на кнопке</span>
+          <input type="checkbox" id="escBadgeToggle" />
+        </label>
+      </section>
+
+      <section class="diag-section" id="diagSection">
+        <button type="button" class="diag-btn" id="reportBtn" data-i18n="reportBtn">
+          Сообщить о проблеме на сайте
+        </button>
+        <div class="diag-hint" data-i18n="reportHint">
+          Отправляется только по клику (домен и структура окна).
+        </div>
+        <div class="diag-status" id="diagStatus"></div>
+        <div class="footer-links">
+          <button type="button" class="link-btn" id="donateLink" data-i18n="donateLink">
+            Поддержать проект ♥
+          </button>
+          <button type="button" class="link-btn link-btn--muted" id="copyDiagBtn" data-i18n="copyJsonBtn">
+            Копировать JSON
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <script src="../shared/i18n.js"></script>
+    <script src="../shared/settings.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

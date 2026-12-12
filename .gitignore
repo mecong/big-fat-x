@@ -1,0 +1,11 @@
+\!INFO/
+\!DEVELOPMENT/
+dist/
+.agents/
+.agent/
+.gemini/
+.claude/
+.cursor/
+.obsidian/
+.vscode/
+.DS_Store
