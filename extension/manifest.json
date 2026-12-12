@@ -29,7 +29,11 @@
       "js": [
         "shared/i18n.js",
         "shared/settings.js",
-        "content/detector.js",
+        "content/detector/constants.js",
+        "content/detector/dom.js",
+        "content/detector/containers.js",
+        "content/detector/signals.js",
+        "content/detector/scoring.js",
         "content/overlay.js",
         "content/main.js"
       ]

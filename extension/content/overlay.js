@@ -13,6 +13,7 @@
   let lastSettingsSig = "";
   let activeItems = []; // { target, container, btn }
   let escBound = false;
+  let lastEscMsgAt = 0;
 
   const BASE_CSS = `
     :host {
@@ -246,6 +247,11 @@
       filter: brightness(1.06);
     }
 
+    .bfx-toast-btn--secondary {
+      background: rgba(255, 255, 255, 0.14);
+      color: #F9FAFB;
+    }
+
     .bfx-toast-close {
       appearance: none;
       border: none;
@@ -377,10 +383,149 @@
     toastTimer = setTimeout(hideToast, 4500);
   }
 
+  function isElementStillVisible(el) {
+    if (!el || !el.isConnected) return false;
+    const style = global.getComputedStyle(el);
+    if (
+      style.display === "none" ||
+      style.visibility === "hidden" ||
+      parseFloat(style.opacity) === 0
+    ) {
+      return false;
+    }
+    const rect = el.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0;
+  }
+
+  function generateNonce() {
+    if (global.crypto && typeof global.crypto.getRandomValues === "function") {
+      const bytes = new Uint8Array(12);
+      global.crypto.getRandomValues(bytes);
+      return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+    }
+    return `${Date.now().toString(16)}${Math.random().toString(16).slice(2, 10)}`;
+  }
+
+  function showClickFailedToast(item) {
+    if (global.innerHeight < 120 || !item) return;
+    ensureRoot();
+    hideToast();
+
+    const text = document.createElement("span");
+    text.textContent = t("toastClickFailedText");
+
+    const hidePopupBtn = document.createElement("button");
+    hidePopupBtn.type = "button";
+    hidePopupBtn.className = "bfx-toast-btn";
+    hidePopupBtn.textContent = t("toastHidePopupBtn");
+    hidePopupBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      let hideEl =
+        item.container &&
+        item.container !== document.body &&
+        item.container !== document.documentElement
+          ? item.container
+          : item.target;
+      let parent = hideEl && hideEl.parentElement;
+      while (
+        parent &&
+        parent !== document.body &&
+        parent !== document.documentElement
+      ) {
+        const pStyle = global.getComputedStyle(parent);
+        const pRect = parent.getBoundingClientRect();
+        const isBackdropWrapper =
+          parent.children.length <= 2 &&
+          pRect.width >= global.innerWidth * 0.85 &&
+          pRect.height >= global.innerHeight * 0.85 &&
+          (pStyle.position === "fixed" ||
+            parent.matches('[role="dialog"], [aria-modal="true"], dialog'));
+        if (!isBackdropWrapper) break;
+        hideEl = parent;
+        parent = hideEl.parentElement;
+      }
+      if (hideEl && hideEl.style && typeof hideEl.style.setProperty === "function") {
+        hideEl.style.setProperty("display", "none", "important");
+      }
+      activeItems = activeItems.filter((x) => x !== item);
+      if (item.btn && item.btn.parentNode) {
+        item.btn.parentNode.removeChild(item.btn);
+      }
+      hideToast();
+    });
+
+    const reportBtn = document.createElement("button");
+    reportBtn.type = "button";
+    reportBtn.className = "bfx-toast-btn bfx-toast-btn--secondary";
+    reportBtn.textContent = t("toastReportBtn");
+    reportBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const diag =
+        global.BFXDetector && typeof global.BFXDetector.getDiagnostics === "function"
+          ? global.BFXDetector.getDiagnostics()
+          : { host: global.location ? global.location.hostname : "" };
+      if (global.BFXSettings && typeof global.BFXSettings.buildReportUrl === "function") {
+        const url = global.BFXSettings.buildReportUrl(
+          diag,
+          t("reportReasonClickIgnored")
+        );
+        global.open(url, "_blank", "noopener");
+      }
+      hideToast();
+    });
+
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "bfx-toast-close";
+    closeBtn.setAttribute("aria-label", t("toastDismissAria"));
+    closeBtn.textContent = "×";
+    closeBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      hideToast();
+    });
+
+    toastEl.appendChild(text);
+    toastEl.appendChild(hidePopupBtn);
+    toastEl.appendChild(reportBtn);
+    toastEl.appendChild(closeBtn);
+    toastEl.classList.add("is-open");
+
+    toastTimer = setTimeout(hideToast, 6000);
+  }
+
   function broadcastEscToFrames() {
+    const payload = {
+      type: "BFX_TRIGGER_ESC",
+      nonce: generateNonce(),
+      ts: Date.now()
+    };
+    const postedWindows = new Set();
+    const iframes = document.querySelectorAll("iframe");
+
+    for (let i = 0; i < iframes.length; i += 1) {
+      const iframe = iframes[i];
+      try {
+        const win = iframe.contentWindow;
+        if (!win || postedWindows.has(win)) continue;
+        postedWindows.add(win);
+        let targetOrigin = "*";
+        const src = iframe.getAttribute("src");
+        if (src) {
+          const parsed = new URL(src, global.location ? global.location.href : undefined);
+          if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+            targetOrigin = parsed.origin;
+          }
+        }
+        win.postMessage(payload, targetOrigin);
+      } catch (_err) {}
+    }
+
     for (let i = 0; i < global.frames.length; i += 1) {
       try {
-        global.frames[i].postMessage({ type: "BFX_TRIGGER_ESC" }, "*");
+        const win = global.frames[i];
+        if (!win || postedWindows.has(win)) continue;
+        postedWindows.add(win);
+        win.postMessage(payload, "*");
       } catch (_err) {}
     }
   }
@@ -395,50 +540,90 @@
         item.btn &&
         item.btn.style.display !== "none"
       ) {
-        triggerTargetClick(item.target);
-        return true;
+        const closedSync = triggerTargetClick(item);
+        return { triggered: true, closedSync };
       }
     }
-    return false;
+    return { triggered: false, closedSync: false };
   }
 
   function onWindowMessage(event) {
     if (event.source !== global.parent) return;
-    if (!event.data || event.data.type !== "BFX_TRIGGER_ESC") return;
+    const data = event.data;
+    if (!data || data.type !== "BFX_TRIGGER_ESC") return;
+    if (typeof data.nonce !== "string" || data.nonce.length < 16) return;
+    const now = Date.now();
+    if (typeof data.ts !== "number" || Math.abs(now - data.ts) > 2000) return;
+    if (now - lastEscMsgAt < 400) return;
+    lastEscMsgAt = now;
+
     if (!currentSettings || !currentSettings.enabled || !currentSettings.escEnabled) {
       return;
     }
-    if (!triggerTopmostActiveButton()) {
+    const res = triggerTopmostActiveButton();
+    if (!res.triggered) {
       broadcastEscToFrames();
     }
+  }
+
+  function shouldIgnoreEscapeTarget(activeEl) {
+    if (document.fullscreenElement || document.webkitFullscreenElement) {
+      return true;
+    }
+    if (!activeEl) return false;
+    const tag = activeEl.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || activeEl.isContentEditable) {
+      return true;
+    }
+    const role = activeEl.getAttribute && activeEl.getAttribute("role");
+    if (
+      role === "combobox" ||
+      role === "listbox" ||
+      role === "menu" ||
+      role === "menubar" ||
+      role === "textbox" ||
+      role === "searchbox"
+    ) {
+      return true;
+    }
+    if (activeEl.getAttribute && activeEl.getAttribute("aria-expanded") === "true") {
+      return true;
+    }
+    if (
+      activeEl.closest &&
+      activeEl.closest('[role="combobox"], [role="listbox"], [role="menu"], [contenteditable="true"]')
+    ) {
+      return true;
+    }
+    return false;
   }
 
   function onKeyDown(event) {
-    if (event.key !== "Escape") return;
+    if (event.key !== "Escape" || event.defaultPrevented) return;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     if (!currentSettings || !currentSettings.enabled || !currentSettings.escEnabled) {
       return;
     }
-
-    const activeEl = document.activeElement;
-    if (
-      activeEl &&
-      (activeEl.tagName === "INPUT" ||
-        activeEl.tagName === "TEXTAREA" ||
-        activeEl.isContentEditable)
-    ) {
+    if (shouldIgnoreEscapeTarget(document.activeElement)) {
       return;
     }
 
-    if (triggerTopmostActiveButton()) {
+    const result = triggerTopmostActiveButton();
+    if (result.triggered && result.closedSync) {
       event.preventDefault();
       event.stopPropagation();
-    } else {
+    } else if (!result.triggered) {
       broadcastEscToFrames();
     }
   }
 
-  function triggerTargetClick(target) {
-    if (!target || !target.isConnected) return;
+  function triggerTargetClick(itemOrTarget) {
+    const item =
+      itemOrTarget && itemOrTarget.target
+        ? itemOrTarget
+        : { target: itemOrTarget, container: itemOrTarget, btn: null };
+    const target = item.target;
+    if (!target || !target.isConnected) return false;
     hideMenu();
 
     const rect = target.getBoundingClientRect();
@@ -466,6 +651,22 @@
     } else {
       target.dispatchEvent(new MouseEvent("click", eventOpts));
     }
+
+    const closedSync = !isElementStillVisible(target);
+    if (!closedSync) {
+      setTimeout(() => {
+        if (!isElementStillVisible(target)) return;
+        if (
+          item.container &&
+          item.container !== target &&
+          !isElementStillVisible(item.container)
+        ) {
+          return;
+        }
+        showClickFailedToast(item);
+      }, 300);
+    }
+    return closedSync;
   }
 
   function openContextMenu(event, item) {
@@ -567,7 +768,7 @@
     btn.addEventListener("click", (event) => {
       event.preventDefault();
       event.stopPropagation();
-      triggerTargetClick(item.target);
+      triggerTargetClick(item);
     });
 
     btn.addEventListener("contextmenu", (event) => {

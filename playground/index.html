@@ -510,6 +510,155 @@
         justify-content: center;
         flex-shrink: 0;
       }
+
+      /* Trap #7: Standalone fixed chat launcher */
+      .standalone-chat-launcher {
+        position: fixed;
+        right: 16px;
+        bottom: 16px;
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        border: none;
+        background: #2563eb;
+        color: #ffffff;
+        font-weight: 700;
+        cursor: pointer;
+        z-index: 900;
+      }
+
+      .standalone-chat-launcher.is-hidden {
+        display: none;
+      }
+
+      /* Scenario 9: Habr-style bottom promo banner with close-icon inside tall button & promo card */
+      .container-wrapper.habr-banner {
+        position: fixed;
+        bottom: 20px;
+        left: 0;
+        right: 0;
+        height: 76px;
+        z-index: 20;
+        display: flex;
+        align-items: center;
+      }
+
+      .container-wrapper.habr-banner.is-hidden {
+        display: none;
+      }
+
+      .habr-promo-card {
+        position: relative;
+        margin-left: 194px;
+        width: 680px;
+        height: 76px;
+        box-sizing: border-box;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 44px 12px 16px;
+        border-radius: 12px;
+        border: 1px solid #7c3aed;
+        background: #2e1065;
+        color: #ffffff;
+        text-decoration: none;
+        cursor: pointer;
+      }
+
+      .habr-promo-card .advertising-button {
+        position: absolute;
+        top: -8px;
+        left: 12px;
+        height: 13px;
+        padding: 0 4px;
+        font-size: 9px;
+        line-height: 13px;
+        border: none;
+        border-radius: 4px;
+        background: #4c1d95;
+        color: #e9d5ff;
+      }
+
+      .habr-promo-card .image-wrapper {
+        width: 40px;
+        height: 40px;
+        flex: 0 0 40px;
+        border-radius: 8px;
+        overflow: hidden;
+        background: #4c1d95;
+      }
+
+      .habr-promo-card .image-wrapper img {
+        width: 40px;
+        height: 40px;
+        display: block;
+      }
+
+      .habr-promo-card .habr-close-btn {
+        position: absolute;
+        top: 0;
+        right: 0;
+        width: 40px;
+        height: 76px;
+        padding: 0;
+        border: none;
+        background: transparent;
+        display: inline-flex;
+        align-items: flex-start;
+        justify-content: center;
+        padding-top: 10px;
+        cursor: pointer;
+      }
+
+      .habr-promo-card .close-icon {
+        width: 24px;
+        height: 24px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: #e9d5ff;
+      }
+
+      /* Trap #8: Habr-style settings modal with footer [Закрыть] button */
+      .habr-settings-modal {
+        width: 320px;
+        height: 520px;
+        background: #171717;
+        color: #f3f4f6;
+        border-radius: 10px;
+        padding: 20px;
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+      }
+
+      .habr-settings-footer {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+      }
+
+      .habr-settings-footer .save-btn {
+        background: #63b3ed;
+        color: #111827;
+        border: none;
+        border-radius: 4px;
+        padding: 8px 14px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      .habr-settings-footer .close-btn {
+        background: transparent;
+        color: #63b3ed;
+        border: 1px solid #374151;
+        border-radius: 4px;
+        padding: 8px 14px;
+        font-weight: 600;
+        cursor: pointer;
+      }
     </style>
   </head>
   <body>
@@ -544,6 +693,12 @@
           <button type="button" class="ui-btn" id="openRadixBtn">Ловушка: ESC Close (Magnific)</button>
           <button type="button" class="ui-btn" id="openDropdownBtn">Ловушка: Меню с иконками</button>
           <button type="button" class="ui-btn" id="openConsentBtn">Ловушка: Буллиты (RussianFood)</button>
+          <button type="button" class="ui-btn" id="openTrickyKeywordsBtn">Ловушка: cross-sell / Cancel / X.com</button>
+          <button type="button" class="ui-btn" id="openGermanModalBtn">Модалка (DE: Schließen)</button>
+          <button type="button" class="ui-btn" id="toggleStandaloneChatBtn">Ловушка: Чат-виджет</button>
+          <button type="button" class="ui-btn" id="openUntrustedClickBtn">Игнорирует синтетический клик</button>
+          <button type="button" class="ui-btn" id="openHabrBannerBtn">Промо-баннер (Habr)</button>
+          <button type="button" class="ui-btn" id="openSettingsModalBtn">Ловушка: Футер [Закрыть]</button>
         </div>
         <div class="status-log" id="statusLog"></div>
       </section>
@@ -583,6 +738,14 @@
           <div class="control-group">
             <label for="pgSize">Размер: <span id="pgSizeVal">42</span> px</label>
             <input type="range" id="pgSize" min="32" max="64" step="2" value="42" />
+          </div>
+
+          <div class="control-group">
+            <label for="testSelect">Тест Esc в select</label>
+            <select id="testSelect" class="ui-btn">
+              <option value="a">Вариант A</option>
+              <option value="b">Вариант B</option>
+            </select>
           </div>
         </div>
       </section>
@@ -700,9 +863,99 @@
       </div>
     </div>
 
+    <!-- Trap #6: Tricky keywords (cross-sell, Cancel, social X link) -->
+    <div class="modal-backdrop is-hidden" id="trickyKeywordsBackdrop" role="dialog" aria-modal="true">
+      <div class="fc-dialog" style="position:relative">
+        <a href="https://x.com/example" style="position:absolute;top:10px;right:12px;width:20px;height:20px;text-align:center;text-decoration:none">X</a>
+        <h3>Confirm action</h3>
+        <div class="btn-row" style="margin-top:16px">
+          <button type="button" class="cross-sell-btn" style="width:48px;height:28px">Buy</button>
+          <button type="button" class="cancel-btn" style="width:54px;height:28px">Cancel</button>
+          <button type="button" class="ui-btn" id="closeTrickyKeywordsManualBtn">Скрыть тест</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Scenario 7: German Schließen modal -->
+    <div class="modal-backdrop is-hidden" id="germanModalBackdrop" role="dialog" aria-modal="true">
+      <div class="newsletter-modal">
+        <button type="button" class="tiny-grey-close" id="closeGermanBtn" aria-label="Schließen">×</button>
+        <h2>Newsletter abonnieren</h2>
+        <p>Кнопка закрытия с немецким <code>aria-label="Schließen"</code>.</p>
+      </div>
+    </div>
+
+    <!-- Trap #7: Standalone fixed chat launcher -->
+    <button type="button" class="standalone-chat-launcher chat-close-launcher is-hidden" id="standaloneChatBtn" aria-label="Chat">?</button>
+
+    <!-- Scenario 8: Modal whose close button ignores non-isTrusted clicks -->
+    <div class="modal-backdrop is-hidden" id="untrustedClickBackdrop" role="dialog" aria-modal="true">
+      <div class="newsletter-modal">
+        <button type="button" class="tiny-grey-close" id="closeUntrustedBtn" aria-label="Close">×</button>
+        <h2>Анти-бот окно</h2>
+        <p>Этот крестик игнорирует клики с <code>isTrusted: false</code>. После клика по Big Fat X должен появиться тост с кнопкой скрытия окна.</p>
+      </div>
+    </div>
+
+    <!-- Trap #8: Habr-style settings modal with footer [Закрыть] button -->
+    <div class="modal-backdrop is-hidden" id="settingsModalBackdrop" role="dialog" aria-modal="true">
+      <div class="habr-settings-modal">
+        <div>
+          <h3 style="margin:0 0 14px">Настройки страницы</h3>
+          <div style="display:flex;flex-direction:column;gap:8px;font-size:14px">
+            <label><input type="radio" name="habrLang" checked /> Русский</label>
+            <label><input type="radio" name="habrLang" /> English</label>
+            <label><input type="checkbox" checked /> Показывать ленту</label>
+          </div>
+        </div>
+        <div class="habr-settings-footer">
+          <button type="button" class="save-btn">Сохранить</button>
+          <button type="button" class="close-btn" id="closeSettingsManualBtn">Закрыть</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Scenario 9: Habr-style fixed bottom promo banner with close-icon inside tall button & promo card -->
+    <svg width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
+      <defs>
+        <symbol id="habr-close-sym" viewBox="0 0 24 24">
+          <path d="M6 6L18 18M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+        </symbol>
+      </defs>
+    </svg>
+    <div class="container-wrapper habr-banner is-hidden" id="habrBannerContainer">
+      <div role="button" tabindex="0" class="habr-promo-card">
+        <button type="button" class="advertising-button">РЕКЛАМА 0+</button>
+        <div class="image-wrapper">
+          <img
+            class="loaded"
+            src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'%3E%3Crect width='40' height='40' fill='%238b5cf6'/%3E%3C/svg%3E"
+            alt="Promo"
+            width="40"
+            height="40"
+          />
+        </div>
+        <div>
+          <strong>Воркшопы о будущем</strong>
+          <div style="font-size:13px;opacity:0.85">Забирайте записи занятий по ИИ</div>
+        </div>
+        <button type="button" class="habr-close-btn" id="closeHabrBannerBtn">
+          <span class="tm-svg-icon__wrapper close-icon">
+            <svg class="tm-svg-img tm-svg-icon" width="24" height="24" viewBox="0 0 24 24">
+              <use href="#habr-close-sym"></use>
+            </svg>
+          </span>
+        </button>
+      </div>
+    </div>
+
     <script src="../extension/shared/i18n.js"></script>
     <script src="../extension/shared/settings.js"></script>
-    <script src="../extension/content/detector.js"></script>
+    <script src="../extension/content/detector/constants.js"></script>
+    <script src="../extension/content/detector/dom.js"></script>
+    <script src="../extension/content/detector/containers.js"></script>
+    <script src="../extension/content/detector/signals.js"></script>
+    <script src="../extension/content/detector/scoring.js"></script>
     <script src="../extension/content/overlay.js"></script>
     <script src="../extension/content/main.js"></script>
 
@@ -722,6 +975,12 @@
         const radix = document.getElementById("radixBackdrop");
         const dropdown = document.getElementById("dropdownMenu");
         const consent = document.getElementById("consentBackdrop");
+        const trickyKeywords = document.getElementById("trickyKeywordsBackdrop");
+        const germanModal = document.getElementById("germanModalBackdrop");
+        const standaloneChat = document.getElementById("standaloneChatBtn");
+        const untrustedModal = document.getElementById("untrustedClickBackdrop");
+        const habrBanner = document.getElementById("habrBannerContainer");
+        const settingsModal = document.getElementById("settingsModalBackdrop");
 
         document.getElementById("closeNewsletterBtn").addEventListener("click", () => {
           newsletter.classList.add("is-hidden");
@@ -796,6 +1055,51 @@
         });
         document.getElementById("closeConsentManualBtn").addEventListener("click", () => {
           consent.classList.add("is-hidden");
+        });
+
+        document.getElementById("openTrickyKeywordsBtn").addEventListener("click", () => {
+          trickyKeywords.classList.remove("is-hidden");
+        });
+        document.getElementById("closeTrickyKeywordsManualBtn").addEventListener("click", () => {
+          trickyKeywords.classList.add("is-hidden");
+        });
+
+        document.getElementById("openGermanModalBtn").addEventListener("click", () => {
+          germanModal.classList.remove("is-hidden");
+        });
+        document.getElementById("closeGermanBtn").addEventListener("click", () => {
+          germanModal.classList.add("is-hidden");
+          setStatus("Закрыта немецкая модалка (Schließen)!");
+        });
+
+        document.getElementById("toggleStandaloneChatBtn").addEventListener("click", () => {
+          standaloneChat.classList.toggle("is-hidden");
+        });
+
+        document.getElementById("openUntrustedClickBtn").addEventListener("click", () => {
+          untrustedModal.style.removeProperty("display");
+          untrustedModal.classList.remove("is-hidden");
+        });
+        document.getElementById("closeUntrustedBtn").addEventListener("click", (e) => {
+          if (!e.isTrusted) return;
+          untrustedModal.classList.add("is-hidden");
+        });
+
+        document.getElementById("openHabrBannerBtn").addEventListener("click", () => {
+          habrBanner.classList.remove("is-hidden");
+        });
+        document.getElementById("closeHabrBannerBtn").addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          habrBanner.classList.add("is-hidden");
+          setStatus("Закрыт Habr-баннер!");
+        });
+
+        document.getElementById("openSettingsModalBtn").addEventListener("click", () => {
+          settingsModal.classList.remove("is-hidden");
+        });
+        document.getElementById("closeSettingsManualBtn").addEventListener("click", () => {
+          settingsModal.classList.add("is-hidden");
         });
 
         document.getElementById("searchClearBtn").addEventListener("click", () => {

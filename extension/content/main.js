@@ -6,8 +6,14 @@
 
   let settings = null;
   let scanTimer = null;
+  let idleId = null;
   let rafPending = false;
   let observer = null;
+
+  const IGNORED_TAGS = new Set(["SCRIPT", "STYLE", "LINK", "META", "NOSCRIPT"]);
+  const STYLE_VISIBILITY_RE = /(?:display|visibility|opacity|position|z-index)/i;
+  const CLASS_POPUP_RE =
+    /(?:hidden|hide|show|open|close|active|visible|modal|popup|dialog|banner|overlay|consent|cookie|drawer|toast|backdrop|fade)/i;
 
   function isHostEnabled(s) {
     if (!s || !s.enabled) return false;
@@ -30,7 +36,25 @@
 
   function scheduleScan(delayMs) {
     if (scanTimer) clearTimeout(scanTimer);
-    scanTimer = setTimeout(runScan, typeof delayMs === "number" ? delayMs : 250);
+    if (idleId !== null && typeof global.cancelIdleCallback === "function") {
+      global.cancelIdleCallback(idleId);
+      idleId = null;
+    }
+    const waitMs = typeof delayMs === "number" ? delayMs : 180;
+    scanTimer = setTimeout(() => {
+      scanTimer = null;
+      if (typeof global.requestIdleCallback === "function") {
+        idleId = global.requestIdleCallback(
+          () => {
+            idleId = null;
+            runScan();
+          },
+          { timeout: 120 }
+        );
+      } else {
+        runScan();
+      }
+    }, waitMs);
   }
 
   function scheduleReposition() {
@@ -44,22 +68,92 @@
     });
   }
 
+  function isMeaningfulElement(node) {
+    if (!node || node.nodeType !== 1) return false;
+    if (IGNORED_TAGS.has(node.tagName)) return false;
+    if (node.closest && node.closest("[data-bfx-host='true']")) return false;
+    return true;
+  }
+
+  function isRelevantMutation(m) {
+    const target = m.target;
+    if (target && target.closest && target.closest("[data-bfx-host='true']")) {
+      return false;
+    }
+
+    if (m.type === "childList") {
+      const addedElements = [];
+      for (let i = 0; i < m.addedNodes.length; i += 1) {
+        const node = m.addedNodes[i];
+        if (isMeaningfulElement(node)) {
+          addedElements.push(node);
+        }
+      }
+      if (
+        addedElements.length > 0 &&
+        global.BFXDetector &&
+        typeof global.BFXDetector.registerAddedNodes === "function"
+      ) {
+        global.BFXDetector.registerAddedNodes(addedElements);
+      }
+      if (addedElements.length > 0) return true;
+
+      for (let i = 0; i < m.removedNodes.length; i += 1) {
+        if (isMeaningfulElement(m.removedNodes[i])) return true;
+      }
+      return false;
+    }
+
+    if (m.type === "attributes" && target && target.nodeType === 1) {
+      const attr = m.attributeName;
+      if (attr === "open" || attr === "aria-hidden") return true;
+
+      if (attr === "style") {
+        const oldVal = m.oldValue || "";
+        const newVal = target.getAttribute("style") || "";
+        if (oldVal === newVal) return false;
+        return STYLE_VISIBILITY_RE.test(oldVal) || STYLE_VISIBILITY_RE.test(newVal);
+      }
+
+      if (attr === "class") {
+        const oldVal = m.oldValue || "";
+        const newVal = target.getAttribute("class") || "";
+        if (oldVal === newVal) return false;
+        if (
+          target.parentElement === document.body ||
+          (target.matches && target.matches('[role="dialog"], [aria-modal="true"], dialog'))
+        ) {
+          return true;
+        }
+        return CLASS_POPUP_RE.test(oldVal) || CLASS_POPUP_RE.test(newVal);
+      }
+    }
+
+    return false;
+  }
+
   function startObserver() {
     if (observer || !document.body) return;
     observer = new MutationObserver((mutations) => {
-      const relevant = mutations.some((m) => {
-        if (m.target && m.target.closest && m.target.closest("[data-bfx-host='true']")) {
-          return false;
+      let relevant = false;
+      for (let i = 0; i < mutations.length; i += 1) {
+        if (isRelevantMutation(mutations[i])) {
+          relevant = true;
         }
-        return true;
-      });
-      if (relevant) scheduleScan(250);
+      }
+      if (relevant) {
+        if (global.BFXDetector && typeof global.BFXDetector.invalidateCache === "function") {
+          global.BFXDetector.invalidateCache();
+        }
+        scheduleScan(180);
+      }
     });
 
     observer.observe(document.body, {
       childList: true,
       subtree: true,
       attributes: true,
+      attributeOldValue: true,
       attributeFilter: ["style", "class", "open", "aria-hidden"]
     });
   }

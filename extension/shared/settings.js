@@ -104,12 +104,31 @@
     if (!["keycap", "loupe", "frame"].includes(merged.shape)) {
       merged.shape = DEFAULT_SETTINGS.shape;
     }
+    if (!PRESETS[merged.preset] && merged.preset !== "custom") {
+      merged.preset = DEFAULT_SETTINGS.preset;
+    }
     const sizeNum = Number(merged.size);
     merged.size = Number.isFinite(sizeNum)
       ? Math.min(64, Math.max(32, Math.round(sizeNum)))
       : DEFAULT_SETTINGS.size;
+
+    const boolKeys = ["enabled", "pulse", "escEnabled", "showEscBadge"];
+    for (let i = 0; i < boolKeys.length; i += 1) {
+      const k = boolKeys[i];
+      if (typeof merged[k] !== "boolean") {
+        merged[k] = DEFAULT_SETTINGS[k];
+      }
+    }
+
     merged.disabledHosts = Array.isArray(merged.disabledHosts)
-      ? Array.from(new Set(merged.disabledHosts.filter(Boolean)))
+      ? Array.from(
+          new Set(
+            merged.disabledHosts
+              .filter((h) => typeof h === "string")
+              .map((h) => h.trim())
+              .filter(Boolean)
+          )
+        )
       : [];
     return merged;
   }

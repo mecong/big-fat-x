@@ -1,0 +1,20 @@
+{
+  "name": "big-fat-x",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node tests/regression.mjs",
+    "lint": "eslint extension tools tests",
+    "format": "prettier --write \"extension/**/*.{js,css,html,json}\" \"tools/**/*.mjs\" \"tests/**/*.mjs\"",
+    "format:check": "prettier --check \"extension/**/*.{js,css,html,json}\" \"tools/**/*.mjs\" \"tests/**/*.mjs\"",
+    "pack": "node tools/pack.mjs"
+  },
+  "devDependencies": {
+    "eslint": "^9.0.0",
+    "globals": "^15.0.0",
+    "playwright": "^1.52.0",
+    "prettier": "^3.0.0",
+    "yazl": "^3.3.1"
+  }
+}
