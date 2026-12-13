@@ -807,6 +807,101 @@
       .bar.bar--top.is-hidden {
         display: none;
       }
+
+      /* Trap #12: ChatGPT-style fixed top header with Tailwind arbitrary/variant classes */
+      .chatgpt-shell-wrap.is-hidden {
+        display: none;
+      }
+
+      .chatgpt-shell-header {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 52px;
+        z-index: 30;
+        pointer-events: none;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        padding: 8px;
+        box-sizing: border-box;
+      }
+
+      .chatgpt-shell-bg {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 52px;
+        z-index: 0;
+        pointer-events: none;
+      }
+
+      .chatgpt-temp-chat-btn {
+        pointer-events: auto;
+        width: 36px;
+        height: 36px;
+        border: none;
+        border-radius: 50%;
+        background: #1f2937;
+        color: #ffffff;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        padding: 0;
+      }
+
+      /* Trap #13: GitHub Primer-style user menu overlay with octicon-arrow-switch */
+      .prc-Overlay-Overlay-jfs-T {
+        position: absolute;
+        top: 52px;
+        right: 16px;
+        width: 256px;
+        height: 420px;
+        background: #161b22;
+        color: #f0f6fc;
+        border: 1px solid #30363d;
+        border-radius: 12px;
+        padding: 16px;
+        box-sizing: border-box;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+        z-index: 20;
+      }
+
+      .prc-Overlay-Overlay-jfs-T.is-hidden {
+        display: none;
+      }
+
+      .gh-menu-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .gh-switch-btn {
+        width: 32px;
+        height: 32px;
+        border: none;
+        border-radius: 6px;
+        background: transparent;
+        color: #8b949e;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        padding: 0;
+      }
+
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+      }
     </style>
   </head>
   <body>
@@ -853,6 +948,8 @@
           <button type="button" class="ui-btn" id="toggleLeftNavSidebarBtn">Ловушка: Левый сайдбар (SeekingAlpha)</button>
           <button type="button" class="ui-btn" id="toggleStickySearchBarBtn">Ловушка: Поиск в баре (vc.ru)</button>
           <button type="button" class="ui-btn" id="openShadowConsentBtn">Cookie-баннер в Shadow DOM</button>
+          <button type="button" class="ui-btn" id="toggleChatgptHeaderBtn">Ловушка: Шапка ChatGPT</button>
+          <button type="button" class="ui-btn" id="toggleGithubMenuBtn">Ловушка: Меню GitHub</button>
         </div>
         <div class="status-log" id="statusLog"></div>
       </section>
@@ -1127,6 +1224,35 @@
       <button type="button" class="ui-btn">Войти</button>
     </div>
 
+    <!-- Trap #12: ChatGPT-style fixed top header with Tailwind arbitrary/variant classes -->
+    <div class="chatgpt-shell-wrap is-hidden" id="chatgptShellWrap">
+      <div class="chatgpt-shell-bg pointer-events-none h-[var(--app-shell-header-height,var(--banner-height))]"></div>
+      <header class="chatgpt-shell-header shell-header-controls [anchor-scope:--titlebar-end-controls] pointer-events-none has-[.overlay]:opacity-0 banner-slot">
+        <button type="button" class="chatgpt-temp-chat-btn" aria-label="Turn on temporary chat">
+          <svg class="text-default" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="10" cy="10" r="7"></circle>
+          </svg>
+        </button>
+      </header>
+    </div>
+
+    <!-- Trap #13: GitHub Primer-style user menu overlay with octicon-arrow-switch -->
+    <div class="prc-Overlay-Overlay-jfs-T is-hidden" id="githubUserMenu" role="dialog" aria-modal="false">
+      <div class="gh-menu-header">
+        <span>mecong</span>
+        <button
+          type="button"
+          class="prc-Button-ButtonBase-9n-Xk prc-Button-IconButton-fyge7 gh-switch-btn"
+          aria-labelledby="ghSwitchAccountLabel"
+        >
+          <svg class="octicon octicon-arrow-switch" width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+            <path d="M5.22 14.78a.75.75 0 0 0 1.06-1.06L4.56 12h8.69a.75.75 0 0 0 0-1.5H4.56l1.72-1.72a.75.75 0 0 0-1.06-1.06l-3 3a.75.75 0 0 0 0 1.06l3 3Z"></path>
+          </svg>
+        </button>
+        <span id="ghSwitchAccountLabel" class="sr-only">Switch account</span>
+      </div>
+    </div>
+
     <!-- Scenario 12: Shadow DOM cookie banner (WPConsent-style) -->
     <div id="shadowConsentHost"></div>
 
@@ -1201,6 +1327,8 @@
         const amazonCartSidebar = document.getElementById("amazonCartSidebar");
         const leftNavSidebar = document.getElementById("leftNavSidebar");
         const stickySearchBar = document.getElementById("stickySearchBar");
+        const chatgptShellWrap = document.getElementById("chatgptShellWrap");
+        const githubUserMenu = document.getElementById("githubUserMenu");
 
         document.getElementById("closeNewsletterBtn").addEventListener("click", () => {
           newsletter.classList.add("is-hidden");
@@ -1354,6 +1482,14 @@
 
         document.getElementById("toggleStickySearchBarBtn").addEventListener("click", () => {
           stickySearchBar.classList.toggle("is-hidden");
+        });
+
+        document.getElementById("toggleChatgptHeaderBtn").addEventListener("click", () => {
+          chatgptShellWrap.classList.toggle("is-hidden");
+        });
+
+        document.getElementById("toggleGithubMenuBtn").addEventListener("click", () => {
+          githubUserMenu.classList.toggle("is-hidden");
         });
 
         const shadowConsentHost = document.getElementById("shadowConsentHost");

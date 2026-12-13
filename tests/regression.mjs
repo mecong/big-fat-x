@@ -1,6 +1,6 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright";
+import { chromium, webkit } from "playwright";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PLAYGROUND_URL = `file://${path.resolve(__dirname, "../playground/index.html")}`;
@@ -51,7 +51,11 @@ function assert(cond, msg) {
 }
 
 async function main() {
-  const browser = await chromium.launch({ channel: "chromium", headless: true });
+  const browserName = (process.env.BFX_BROWSER || "chromium").toLowerCase();
+  const browser =
+    browserName === "webkit"
+      ? await webkit.launch({ headless: true })
+      : await chromium.launch({ channel: "chromium", headless: true });
   const page = await browser.newPage({ viewport: { width: 1440, height: 860 } });
   await page.goto(PLAYGROUND_URL, { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(450);
@@ -486,6 +490,371 @@ async function main() {
           return Boolean(banner && banner.classList.contains("is-hidden"));
         });
         assert(hidden, "Shadow DOM cookie banner did not close");
+      }
+    )) && allPassed;
+
+  allPassed =
+    (await runCase(
+      "25. ChatGPT-style fixed top header with Tailwind arbitrary/variant classes produces 0 buttons",
+      async () => {
+        await page.click("#toggleChatgptHeaderBtn");
+        await page.waitForTimeout(350);
+        const count = await getVisibleButtonCount(page);
+        await page.click("#toggleChatgptHeaderBtn");
+        await page.waitForTimeout(150);
+        assert(count === 0, `Expected 0 buttons on ChatGPT header, got ${count}`);
+      }
+    )) && allPassed;
+
+  allPassed =
+    (await runCase(
+      "26. GitHub Primer user menu account-switcher icon (octicon-arrow-switch) produces 0 buttons",
+      async () => {
+        await page.click("#toggleGithubMenuBtn");
+        await page.waitForTimeout(350);
+        const count = await getVisibleButtonCount(page);
+        await page.click("#toggleGithubMenuBtn");
+        await page.waitForTimeout(150);
+        assert(count === 0, `Expected 0 buttons on GitHub user menu, got ${count}`);
+      }
+    )) && allPassed;
+
+  allPassed =
+    (await runCase(
+      "27. Overlay host stacks above max z-index (2147483647) OneTrust-style modal",
+      async () => {
+        await page.evaluate(() => {
+          const sdk = document.createElement("div");
+          sdk.id = "onetrust-pc-sdk";
+          sdk.style.cssText =
+            "position:fixed;z-index:2147483647;top:40px;left:460px;width:575px;height:500px;background:#ffffff;border:1px solid #ccc;";
+          const dialog = document.createElement("div");
+          dialog.setAttribute("role", "dialog");
+          dialog.style.cssText = "width:100%;height:100%;position:relative;";
+          const btn = document.createElement("button");
+          btn.id = "close-pc-btn-handler";
+          btn.className = "ot-close-icon";
+          btn.type = "button";
+          btn.textContent = "×";
+          btn.style.cssText =
+            "position:absolute;top:10px;right:10px;width:44px;height:44px;cursor:pointer;";
+          btn.addEventListener("click", () => {
+            sdk.dataset.closed = "true";
+            sdk.style.display = "none";
+          });
+          dialog.appendChild(btn);
+          sdk.appendChild(dialog);
+          document.documentElement.appendChild(sdk);
+        });
+
+        const count = await waitForButtonCount(page, 1);
+        assert(count === 1, `Expected 1 button on max z-index modal, got ${count}`);
+
+        const isLast = await page.evaluate(() => {
+          const host = document.querySelector('[data-bfx-host="true"]');
+          return Boolean(host && document.documentElement.lastElementChild === host);
+        });
+        assert(isLast, "Overlay host was not moved to the end of documentElement");
+
+        await clickFirstBfxButton(page);
+        await page.waitForTimeout(200);
+
+        const closed = await page.evaluate(() => {
+          const sdk = document.getElementById("onetrust-pc-sdk");
+          const result = Boolean(sdk && sdk.dataset.closed === "true");
+          if (sdk) sdk.remove();
+          return result;
+        });
+        assert(closed, "Max z-index modal close button was not clicked");
+      }
+    )) && allPassed;
+
+  allPassed =
+    (await runCase(
+      "28. Close buttons with help/info/delete in class or SVG still get Big Fat X",
+      async () => {
+        await page.evaluate(() => {
+          const modal = document.createElement("div");
+          modal.id = "helpModalTest";
+          modal.setAttribute("role", "dialog");
+          modal.style.cssText =
+            "position:fixed;z-index:1200;top:120px;left:420px;width:360px;height:220px;background:#fff;border:1px solid #ccc;";
+          const btn = document.createElement("button");
+          btn.id = "helpModalCloseBtn";
+          btn.className = "help-modal__close";
+          btn.type = "button";
+          btn.style.cssText =
+            "position:absolute;top:10px;right:10px;width:24px;height:24px;cursor:pointer;";
+          btn.innerHTML =
+            '<svg class="icon-info" width="16" height="16" viewBox="0 0 16 16"><path d="M3 3 L13 13 M13 3 L3 13"/></svg>';
+          btn.addEventListener("click", () => {
+            modal.dataset.closed = "true";
+            modal.style.display = "none";
+          });
+          modal.appendChild(btn);
+          document.body.appendChild(modal);
+        });
+
+        const count = await waitForButtonCount(page, 1);
+        assert(count === 1, `Expected 1 button on help/info modal, got ${count}`);
+
+        await clickFirstBfxButton(page);
+        await page.waitForTimeout(200);
+
+        const closed = await page.evaluate(() => {
+          const modal = document.getElementById("helpModalTest");
+          const result = Boolean(modal && modal.dataset.closed === "true");
+          if (modal) modal.remove();
+          return result;
+        });
+        assert(closed, "Help/info modal close button was not clicked");
+      }
+    )) && allPassed;
+
+  allPassed =
+    (await runCase(
+      "29. Hide popup fallback toast unlocks body overflow:hidden scroll lock",
+      async () => {
+        await page.evaluate(() => {
+          document.body.style.overflow = "hidden";
+        });
+        await page.click("#openUntrustedClickBtn");
+        await page.waitForTimeout(300);
+        assert((await getVisibleButtonCount(page)) === 1, "Expected 1 button on untrusted modal");
+
+        await clickFirstBfxButton(page);
+        await page.waitForTimeout(450);
+
+        await page
+          .locator('[data-bfx-host="true"] .bfx-toast-btn')
+          .first()
+          .click({ timeout: 3000 });
+        await page.waitForTimeout(200);
+
+        const state = await page.evaluate(() => {
+          const modal = document.getElementById("untrustedClickBackdrop");
+          const hidden = modal ? window.getComputedStyle(modal).display === "none" : false;
+          const bodyOverflow = window.getComputedStyle(document.body).overflow;
+          document.body.style.removeProperty("overflow");
+          document.body.style.removeProperty("overflow-y");
+          return { hidden, bodyOverflow };
+        });
+        assert(state.hidden, "Popup was not hidden after clicking Hide popup");
+        assert(
+          state.bodyOverflow !== "hidden",
+          `Expected body scroll to unlock, got overflow=${state.bodyOverflow}`
+        );
+      }
+    )) && allPassed;
+
+  allPassed =
+    (await runCase(
+      "30. Dialog modal is prioritized over preceding fixed banner under tight scan budget",
+      async () => {
+        const foundCount = await page.evaluate(() => {
+          const banner = document.createElement("div");
+          banner.id = "onetrust-banner-sdk";
+          banner.style.cssText =
+            "position:fixed;bottom:0;left:0;right:0;height:200px;z-index:2147483645;background:#222;";
+          banner.innerHTML = '<a href="#more">More</a>';
+
+          const sdk = document.createElement("div");
+          sdk.id = "onetrust-pc-sdk";
+          sdk.style.cssText =
+            "position:fixed;z-index:2147483647;top:40px;left:460px;width:575px;height:500px;background:#fff;";
+          const dialog = document.createElement("div");
+          dialog.setAttribute("role", "dialog");
+          dialog.style.cssText = "width:100%;height:100%;position:relative;";
+          const btn = document.createElement("button");
+          btn.id = "close-pc-btn-handler";
+          btn.className = "ot-close-icon";
+          btn.type = "button";
+          btn.textContent = "×";
+          btn.style.cssText = "position:absolute;top:10px;right:10px;width:44px;height:44px;";
+          dialog.appendChild(btn);
+          sdk.appendChild(dialog);
+
+          document.body.appendChild(banner);
+          document.body.appendChild(sdk);
+
+          const matches = window.BFXDetector.findCloseButtons(undefined, {
+            budgetMs: 0.001,
+            bypassCache: true
+          });
+          banner.remove();
+          sdk.remove();
+          return matches.length;
+        });
+
+        assert(foundCount === 1, `Expected 1 match under tight budget, got ${foundCount}`);
+      }
+    )) && allPassed;
+
+  allPassed =
+    (await runCase(
+      "31. OneTrust-style fade-out on outer wrapper does not trigger false click-failed toast",
+      async () => {
+        await page.evaluate(() => {
+          const sdk = document.createElement("div");
+          sdk.id = "onetrust-pc-fade-test";
+          sdk.style.cssText =
+            "position:fixed;z-index:2147483647;top:40px;left:460px;width:575px;height:500px;background:#fff;transition:opacity 0.35s ease;";
+          const dialog = document.createElement("div");
+          dialog.setAttribute("role", "dialog");
+          dialog.style.cssText = "width:100%;height:100%;position:relative;";
+          const btn = document.createElement("button");
+          btn.id = "close-pc-fade-handler";
+          btn.className = "ot-close-icon";
+          btn.type = "button";
+          btn.textContent = "×";
+          btn.style.cssText = "position:absolute;top:10px;right:10px;width:44px;height:44px;";
+          btn.addEventListener("click", () => {
+            sdk.style.opacity = "0";
+            setTimeout(() => {
+              sdk.style.visibility = "hidden";
+            }, 350);
+          });
+          dialog.appendChild(btn);
+          sdk.appendChild(dialog);
+          document.body.appendChild(sdk);
+        });
+
+        assert((await waitForButtonCount(page, 1)) === 1, "Expected 1 button on OneTrust fade modal");
+        await clickFirstBfxButton(page);
+        await page.waitForTimeout(50);
+        assert(
+          (await getVisibleButtonCount(page)) === 0,
+          "Big Fat X button should hide immediately on click before fade-out finishes"
+        );
+        await page.waitForTimeout(800);
+
+        const state = await page.evaluate(() => {
+          const host = document.querySelector('[data-bfx-host="true"]');
+          const toastOpen = Boolean(
+            host && host.shadowRoot && host.shadowRoot.querySelector(".bfx-toast.is-open")
+          );
+          const sdk = document.getElementById("onetrust-pc-fade-test");
+          if (sdk) sdk.remove();
+          return { toastOpen };
+        });
+
+        assert((await getVisibleButtonCount(page)) === 0, "Expected 0 buttons after fade-out close");
+        assert(!state.toastOpen, "False click-failed toast appeared during OneTrust fade-out");
+      }
+    )) && allPassed;
+
+  allPassed =
+    (await runCase(
+      "32. Galp-style mid-modal CSS + quantity stepper produces 0 buttons",
+      async () => {
+        await page.evaluate(() => {
+          const style = document.createElement("style");
+          style.id = "galp-test-style";
+          style.textContent = `
+            #galpTestModal .quantity {
+              position: relative;
+              width: 32px;
+              height: 32px;
+              cursor: pointer;
+              border-radius: 50%;
+              background: #f97316;
+            }
+            #galpTestModal .quantity::before,
+            #galpTestModal .quantity::after {
+              content: "";
+              position: absolute;
+              inset: 50% auto auto 50%;
+              width: 14px;
+              height: 2px;
+              background: #fff;
+              transform: translate(-50%, -50%);
+            }
+            #galpTestModal .quantity::after {
+              transform: translate(-50%, -50%) rotate(90deg);
+            }
+          `;
+          document.head.appendChild(style);
+
+          const modal = document.createElement("div");
+          modal.id = "galpTestModal";
+          modal.setAttribute("role", "dialog");
+          modal.style.cssText =
+            "position:fixed;top:150px;left:120px;width:791px;height:344px;background:#fff;z-index:1000;";
+          modal.innerHTML =
+            '<div style="padding:90px 40px 0;display:flex;justify-content:flex-end;">' +
+            '<div class="background-primary quantity shape-galp more OSInline" tabindex="0"></div>' +
+            "</div>";
+          document.body.appendChild(modal);
+        });
+
+        await page.waitForTimeout(350);
+        const count = await getVisibleButtonCount(page);
+        await page.evaluate(() => {
+          const m = document.getElementById("galpTestModal");
+          const s = document.getElementById("galp-test-style");
+          if (m) m.remove();
+          if (s) s.remove();
+        });
+        assert(count === 0, `Expected 0 buttons on Galp quantity stepper, got ${count}`);
+      }
+    )) && allPassed;
+
+  allPassed =
+    (await runCase(
+      "33. Galp-style chat popup keeps top-right button and skips nested footer send button",
+      async () => {
+        await page.evaluate(() => {
+          const style = document.createElement("style");
+          style.id = "galp-chat-style";
+          style.textContent = `
+            #qnimateTest .fa-chevron-down::before {
+              content: "⌄";
+              font-size: 14px;
+            }
+          `;
+          document.head.appendChild(style);
+
+          const chat = document.createElement("div");
+          chat.id = "qnimateTest";
+          chat.className = "popup-box chat-popup popup-box-on";
+          chat.style.cssText =
+            "position:fixed;right:20px;bottom:20px;width:350px;height:472px;z-index:5000;background:#fff;";
+          chat.innerHTML = `
+            <div style="height:50px;display:flex;justify-content:flex-end;align-items:center;padding:0 12px;">
+              <button type="button" id="minimizeChatWidget" style="width:29px;height:31px;cursor:pointer;">
+                <i class="fa fa-chevron-down" style="display:inline-block;width:15px;height:15px;"></i>
+              </button>
+            </div>
+            <div class="popup-footer" style="position:absolute;left:0;right:0;bottom:0;height:53px;z-index:4000;display:flex;justify-content:flex-end;align-items:center;padding:0 12px;">
+              <button type="button" id="visorBtnWidgetMessage" class="bg_none pull-right" style="width:38px;height:37px;cursor:pointer;">
+                <svg id="Layer_1_send" width="28" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M2 12l19-9-4 18-6-7-9-2z"></path>
+                </svg>
+              </button>
+            </div>
+          `;
+          document.body.appendChild(chat);
+        });
+
+        const count = await waitForButtonCount(page, 1);
+        assert(count === 1, `Expected 1 button on Galp chat popup, got ${count}`);
+
+        const matchedSendBtn = await page.evaluate(() => {
+          const matches = window.BFXDetector.findCloseButtons(undefined, { bypassCache: true });
+          const hitSend = matches.some(
+            (m) =>
+              m.target.id === "visorBtnWidgetMessage" ||
+              m.target.id === "Layer_1_send" ||
+              (m.container && m.container.classList.contains("popup-footer"))
+          );
+          const chat = document.getElementById("qnimateTest");
+          const st = document.getElementById("galp-chat-style");
+          if (chat) chat.remove();
+          if (st) st.remove();
+          return hitSend;
+        });
+
+        assert(!matchedSendBtn, "Footer send button should not be matched as a close button");
       }
     )) && allPassed;
 

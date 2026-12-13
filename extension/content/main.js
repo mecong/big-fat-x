@@ -27,16 +27,10 @@
 
   function postOverlayHintToIframe(iframe) {
     if (!iframe || !iframe.contentWindow) return;
-    let targetOrigin = "*";
-    try {
-      const src = iframe.getAttribute("src");
-      if (src) {
-        const parsed = new URL(src, global.location.href);
-        if (parsed.protocol === "http:" || parsed.protocol === "https:") {
-          targetOrigin = parsed.origin;
-        }
-      }
-    } catch (_err) {}
+    const targetOrigin =
+      global.BFXDetector && typeof global.BFXDetector.getIframeTargetOrigin === "function"
+        ? global.BFXDetector.getIframeTargetOrigin(iframe)
+        : "*";
     try {
       iframe.contentWindow.postMessage({ type: "BFX_IFRAME_OVERLAY_HINT" }, targetOrigin);
     } catch (_err) {}
@@ -271,17 +265,26 @@
     }
   }
 
-  if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.onMessage) {
-    chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
-      if (msg && msg.type === "BFX_GET_DIAGNOSTICS") {
-        if (global === global.top && global.BFXDetector) {
-          sendResponse(global.BFXDetector.getDiagnostics());
-          return true;
+  try {
+    if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.onMessage) {
+      chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+        if (msg && msg.type === "BFX_GET_DIAGNOSTICS") {
+          if (global === global.top && global.BFXDetector) {
+            try {
+              sendResponse(global.BFXDetector.getDiagnostics());
+            } catch (err) {
+              sendResponse({
+                host: global.location ? global.location.hostname : "",
+                error: String(err && err.message ? err.message : err)
+              });
+            }
+            return true;
+          }
         }
-      }
-      return false;
-    });
-  }
+        return false;
+      });
+    }
+  } catch (_err) {}
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", init, { once: true });

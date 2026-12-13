@@ -21,7 +21,8 @@
       reportUnavailableNote: "Diagnostics script unavailable on this page",
       shapeKeycap: "Keycap",
       shapeLoupe: "Loupe",
-      shapeFrame: "Frame"
+      shapeFrame: "Frame",
+      statusScriptsUnavailable: "Scripts unavailable — reload the page and try again"
     },
     ru: {
       btnAriaLabel: "Закрыть окно (Big Fat X)",
@@ -42,14 +43,14 @@
       reportUnavailableNote: "Скрипт диагностики недоступен на этой странице",
       shapeKeycap: "Клавиша",
       shapeLoupe: "Линза",
-      shapeFrame: "Рамка"
+      shapeFrame: "Рамка",
+      statusScriptsUnavailable: "Скрипты недоступны — обновите страницу и повторите"
     }
   };
 
   function getFallbackLang() {
     const lang =
-      (global.navigator && (global.navigator.language || global.navigator.userLanguage)) ||
-      "en";
+      (global.navigator && (global.navigator.language || global.navigator.userLanguage)) || "en";
     return lang.toLowerCase().startsWith("ru") ? "ru" : "en";
   }
 
@@ -63,14 +64,16 @@
   }
 
   function t(key, subs) {
-    if (
-      typeof chrome !== "undefined" &&
-      chrome.i18n &&
-      typeof chrome.i18n.getMessage === "function"
-    ) {
-      const msg = chrome.i18n.getMessage(key, subs);
-      if (msg) return msg;
-    }
+    try {
+      if (
+        typeof chrome !== "undefined" &&
+        chrome.i18n &&
+        typeof chrome.i18n.getMessage === "function"
+      ) {
+        const msg = chrome.i18n.getMessage(key, subs);
+        if (msg) return msg;
+      }
+    } catch (_err) {}
 
     const dict = FALLBACK[getFallbackLang()] || FALLBACK.en;
     const raw = dict[key] || FALLBACK.en[key] || key;

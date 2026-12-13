@@ -9,6 +9,7 @@
   let menuEl = null;
   let toastEl = null;
   let toastTimer = null;
+  let failedToastTarget = null;
   let currentSettings = null;
   let lastSettingsSig = "";
   let activeItems = []; // { target, container, btn }
@@ -266,11 +267,26 @@
     }
   `;
 
+  function bringHostToFront() {
+    if (!hostEl) return;
+    if (hostEl.parentNode !== document.documentElement || hostEl.nextSibling) {
+      document.documentElement.appendChild(hostEl);
+    }
+  }
+
   function ensureRoot() {
-    if (hostEl && hostEl.isConnected) return;
+    if (hostEl && hostEl.isConnected) {
+      bringHostToFront();
+      return;
+    }
 
     hostEl = document.createElement("div");
     hostEl.setAttribute(HOST_ATTR, "true");
+    hostEl.style.setProperty("all", "initial", "important");
+    hostEl.style.setProperty("position", "fixed", "important");
+    hostEl.style.setProperty("inset", "0", "important");
+    hostEl.style.setProperty("pointer-events", "none", "important");
+    hostEl.style.setProperty("z-index", "2147483647", "important");
     shadowRoot = hostEl.attachShadow({ mode: "open" });
 
     styleEl = document.createElement("style");
@@ -322,6 +338,7 @@
   }
 
   function hideToast() {
+    failedToastTarget = null;
     if (toastTimer) {
       clearTimeout(toastTimer);
       toastTimer = null;
@@ -393,7 +410,76 @@
       return false;
     }
     const rect = el.getBoundingClientRect();
-    return rect.width > 0 && rect.height > 0;
+    if (
+      rect.width <= 0 ||
+      rect.height <= 0 ||
+      rect.right <= 0 ||
+      rect.bottom <= 0 ||
+      rect.left >= global.innerWidth ||
+      rect.top >= global.innerHeight
+    ) {
+      return false;
+    }
+
+    let cur = el.parentElement;
+    if (!cur) {
+      const root = el.getRootNode && el.getRootNode();
+      if (root && root.host) cur = root.host;
+    }
+    while (cur && cur !== document.documentElement) {
+      const curStyle = global.getComputedStyle(cur);
+      if (
+        curStyle.display === "none" ||
+        curStyle.visibility === "hidden" ||
+        parseFloat(curStyle.opacity) === 0
+      ) {
+        return false;
+      }
+      if (cur.parentElement) {
+        cur = cur.parentElement;
+      } else {
+        const root = cur.getRootNode && cur.getRootNode();
+        cur = root && root.host ? root.host : null;
+      }
+    }
+    return true;
+  }
+
+  function isItemClosed(item) {
+    if (!item || !item.target) return true;
+    return (
+      !isElementStillVisible(item.target) ||
+      (item.container && item.container !== item.target && !isElementStillVisible(item.container))
+    );
+  }
+
+  function isElementAnimatingOut(el, initialRect) {
+    if (!el || !el.isConnected) return true;
+    let cur = el;
+    while (cur && cur !== document.documentElement) {
+      const st = global.getComputedStyle(cur);
+      if (parseFloat(st.opacity) < 0.99) {
+        return true;
+      }
+      if (cur.parentElement) {
+        cur = cur.parentElement;
+      } else {
+        const root = cur.getRootNode && cur.getRootNode();
+        cur = root && root.host ? root.host : null;
+      }
+    }
+    if (initialRect) {
+      const rect = el.getBoundingClientRect();
+      if (
+        Math.abs(rect.left - initialRect.left) > 8 ||
+        Math.abs(rect.top - initialRect.top) > 8 ||
+        rect.width < initialRect.width * 0.8 ||
+        rect.height < initialRect.height * 0.8
+      ) {
+        return true;
+      }
+    }
+    return false;
   }
 
   function generateNonce() {
@@ -405,10 +491,25 @@
     return `${Date.now().toString(16)}${Math.random().toString(16).slice(2, 10)}`;
   }
 
+  function unlockPageScroll() {
+    if (activeItems.length > 0) return;
+    const targets = [document.documentElement, document.body];
+    for (let i = 0; i < targets.length; i += 1) {
+      const el = targets[i];
+      if (!el || !el.style) continue;
+      const st = global.getComputedStyle(el);
+      if (st.overflow === "hidden" || st.overflowY === "hidden") {
+        el.style.setProperty("overflow", "auto", "important");
+        el.style.setProperty("overflow-y", "auto", "important");
+      }
+    }
+  }
+
   function showClickFailedToast(item) {
     if (global.innerHeight < 120 || !item) return;
     ensureRoot();
     hideToast();
+    failedToastTarget = item.target || null;
 
     const text = document.createElement("span");
     text.textContent = t("toastClickFailedText");
@@ -419,6 +520,11 @@
     hidePopupBtn.textContent = t("toastHidePopupBtn");
     hidePopupBtn.addEventListener("click", (e) => {
       e.stopPropagation();
+      if (isItemClosed(item)) {
+        removeItem(item);
+        hideToast();
+        return;
+      }
       let hideEl =
         item.container &&
         item.container !== document.body &&
@@ -442,10 +548,8 @@
       if (hideEl && hideEl.style && typeof hideEl.style.setProperty === "function") {
         hideEl.style.setProperty("display", "none", "important");
       }
-      activeItems = activeItems.filter((x) => x !== item);
-      if (item.btn && item.btn.parentNode) {
-        item.btn.parentNode.removeChild(item.btn);
-      }
+      removeItem(item);
+      unlockPageScroll();
       hideToast();
     });
 
@@ -500,14 +604,10 @@
         const win = iframe.contentWindow;
         if (!win || postedWindows.has(win)) continue;
         postedWindows.add(win);
-        let targetOrigin = "*";
-        const src = iframe.getAttribute("src");
-        if (src) {
-          const parsed = new URL(src, global.location ? global.location.href : undefined);
-          if (parsed.protocol === "http:" || parsed.protocol === "https:") {
-            targetOrigin = parsed.origin;
-          }
-        }
+        const targetOrigin =
+          global.BFXDetector && typeof global.BFXDetector.getIframeTargetOrigin === "function"
+            ? global.BFXDetector.getIframeTargetOrigin(iframe)
+            : "*";
         win.postMessage(payload, targetOrigin);
       } catch (_err) {}
     }
@@ -620,6 +720,11 @@
     if (!target || !target.isConnected) return false;
     hideMenu();
 
+    item.closing = true;
+    if (item.btn) {
+      item.btn.style.display = "none";
+    }
+
     const rect = target.getBoundingClientRect();
     const clientX = rect.left + rect.width / 2;
     const clientY = rect.top + rect.height / 2;
@@ -646,21 +751,37 @@
       target.dispatchEvent(new MouseEvent("click", eventOpts));
     }
 
-    const closedSync =
-      !isElementStillVisible(target) ||
-      (item.container && item.container !== target && !isElementStillVisible(item.container));
+    const onClickFailed = () => {
+      item.closing = false;
+      if (item.btn && item.btn.isConnected && currentSettings) {
+        positionButton(item.btn, target, currentSettings.size);
+      }
+      showClickFailedToast(item);
+    };
+
+    const closedSync = isItemClosed(item);
     if (closedSync) {
       removeItem(item);
     } else {
       setTimeout(() => {
-        if (
-          !isElementStillVisible(target) ||
-          (item.container && item.container !== target && !isElementStillVisible(item.container))
-        ) {
+        if (isItemClosed(item)) {
           removeItem(item);
           return;
         }
-        showClickFailedToast(item);
+        const animatingOut =
+          isElementAnimatingOut(target, rect) ||
+          (item.container && item.container !== target && isElementAnimatingOut(item.container));
+        if (animatingOut) {
+          setTimeout(() => {
+            if (isItemClosed(item)) {
+              removeItem(item);
+              return;
+            }
+            onClickFailed();
+          }, 450);
+          return;
+        }
+        onClickFailed();
       }, 300);
     }
     return closedSync;
@@ -888,7 +1009,11 @@
       const existing = prevByTarget.get(match.target);
 
       if (sameSig && existing && existing.btn && existing.btn.isConnected) {
-        positionButton(existing.btn, match.target, settings.size);
+        if (existing.closing) {
+          existing.btn.style.display = "none";
+        } else {
+          positionButton(existing.btn, match.target, settings.size);
+        }
         nextItems.push(existing);
         return;
       }
@@ -917,6 +1042,9 @@
 
     activeItems = nextItems;
     lastSettingsSig = sig;
+    if (failedToastTarget && !nextTargets.has(failedToastTarget) && !isElementStillVisible(failedToastTarget)) {
+      hideToast();
+    }
     if (activeItems.length === 0) {
       stopSettleLoop();
     } else if (hasNewItem) {
@@ -954,6 +1082,10 @@
   function reposition() {
     if (!currentSettings || activeItems.length === 0) return;
     activeItems.forEach((item) => {
+      if (item.closing) {
+        if (item.btn) item.btn.style.display = "none";
+        return;
+      }
       if (!item.target || !item.target.isConnected) {
         item.btn.style.display = "none";
         return;
@@ -970,9 +1102,26 @@
     hideMenu();
   }
 
+  function getDebugInfo() {
+    let visibleButtons = 0;
+    for (let i = 0; i < activeItems.length; i += 1) {
+      const btn = activeItems[i] && activeItems[i].btn;
+      if (btn && btn.isConnected && btn.style.display !== "none") {
+        visibleButtons += 1;
+      }
+    }
+    return {
+      hostConnected: Boolean(hostEl && hostEl.isConnected),
+      hostIsLast: Boolean(hostEl && !hostEl.nextSibling),
+      totalButtons: activeItems.length,
+      visibleButtons
+    };
+  }
+
   global.BFXOverlay = {
     render,
     reposition,
-    clear
+    clear,
+    getDebugInfo
   };
 })(window);

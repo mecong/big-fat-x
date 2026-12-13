@@ -27,6 +27,7 @@
 
   let currentHost = null;
   let currentSettings = null;
+  let cachedDiagnostics = null;
 
   const SHAPE_LABELS = {
     keycap: t("shapeKeycap"),
@@ -188,39 +189,90 @@
     updateSetting({ preset: "custom", showEscBadge: els.escBadgeToggle.checked });
   });
 
-  function requestDiagnostics(callback) {
+  function requestDiagnostics(callback, silent = false) {
     if (typeof chrome === "undefined" || !chrome.tabs || !chrome.tabs.query) {
-      els.diagStatus.textContent = t("statusOnlyExtension");
+      if (!silent) els.diagStatus.textContent = t("statusOnlyExtension");
       return;
     }
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
       const tab = tabs && tabs[0];
       if (!tab || !tab.id) {
-        els.diagStatus.textContent = t("statusNoTab");
+        if (!silent) els.diagStatus.textContent = t("statusNoTab");
         return;
       }
       chrome.tabs.sendMessage(
         tab.id,
         { type: "BFX_GET_DIAGNOSTICS" },
+        { frameId: 0 },
         (response) => {
-          if (chrome.runtime.lastError || !response) {
-            callback(null, tab);
+          const lastErr = chrome.runtime && chrome.runtime.lastError;
+          if (!lastErr && response) {
+            cachedDiagnostics = response;
+            callback(response, tab);
             return;
           }
-          callback(response, tab);
+          chrome.tabs.sendMessage(tab.id, { type: "BFX_GET_DIAGNOSTICS" }, (fallbackResponse) => {
+            const fallbackErr = chrome.runtime && chrome.runtime.lastError;
+            if (fallbackErr || !fallbackResponse) {
+              callback(null, tab);
+              return;
+            }
+            cachedDiagnostics = fallbackResponse;
+            callback(fallbackResponse, tab);
+          });
         }
       );
     });
   }
 
+  function prefetchDiagnostics() {
+    requestDiagnostics(() => {}, true);
+  }
+
+  function copyWithTextareaFallback(text) {
+    try {
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      textarea.setAttribute("readonly", "");
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      const ok = document.execCommand("copy");
+      textarea.remove();
+      return ok ? Promise.resolve() : Promise.reject(new Error("execCommand copy failed"));
+    } catch (err) {
+      return Promise.reject(err);
+    }
+  }
+
+  function copyTextToClipboard(text) {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      return navigator.clipboard.writeText(text).catch(() => copyWithTextareaFallback(text));
+    }
+    return copyWithTextareaFallback(text);
+  }
+
+  function copyDiagnosticsResponse(response) {
+    const json = JSON.stringify(response, null, 2);
+    copyTextToClipboard(json)
+      .then(() => {
+        const cCount = (response.containers || []).length;
+        const mCount = response.matchedCount || 0;
+        els.diagStatus.textContent = t("statusCopied", [cCount, mCount]);
+      })
+      .catch(() => {
+        els.diagStatus.textContent = t("statusCopyFailed");
+      });
+  }
+
   if (els.reportBtn) {
     els.reportBtn.addEventListener("click", () => {
       requestDiagnostics((response, tab) => {
-        const diag =
-          response || {
-            host: currentHost || (tab && tab.url) || "unknown",
-            note: t("reportUnavailableNote")
-          };
+        const diag = response || {
+          host: currentHost || (tab && tab.url) || "unknown",
+          note: t("reportUnavailableNote")
+        };
         const url = buildReportUrl(diag, t("reportReasonDefault"));
         if (typeof chrome !== "undefined" && chrome.tabs && chrome.tabs.create) {
           chrome.tabs.create({ url });
@@ -233,22 +285,16 @@
 
   if (els.copyDiagBtn) {
     els.copyDiagBtn.addEventListener("click", () => {
+      if (cachedDiagnostics) {
+        copyDiagnosticsResponse(cachedDiagnostics);
+        return;
+      }
       requestDiagnostics((response) => {
         if (!response) {
           els.diagStatus.textContent = t("statusScriptsUnavailable");
           return;
         }
-        const json = JSON.stringify(response, null, 2);
-        navigator.clipboard
-          .writeText(json)
-          .then(() => {
-            const cCount = (response.containers || []).length;
-            const mCount = response.matchedCount || 0;
-            els.diagStatus.textContent = t("statusCopied", [cCount, mCount]);
-          })
-          .catch(() => {
-            els.diagStatus.textContent = t("statusCopyFailed");
-          });
+        copyDiagnosticsResponse(response);
       });
     });
   }
@@ -269,5 +315,6 @@
   load().then((s) => {
     renderUI(s);
     detectActiveHost();
+    prefetchDiagnostics();
   });
 })();

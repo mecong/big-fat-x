@@ -2,8 +2,9 @@
   "use strict";
 
   const NS = global.__BFX_DETECTOR_INTERNAL__;
-  const { CONFIG, CLOSE_SYMBOL_SET, AMBIGUOUS_X_SET, CLOSE_WORD_SET } = NS.constants;
-  const { hasCloseKeyword, getElementAttrs } = NS.dom;
+  const { CONFIG, NON_CLOSE_ICON_RE, CLOSE_SYMBOL_SET, AMBIGUOUS_X_SET, CLOSE_WORD_SET } =
+    NS.constants;
+  const { normalizeTokenText, hasCloseKeyword, getElementAttrs } = NS.dom;
 
   function isInsideSearchControl(el) {
     const form = el.closest("form, [role='search']");
@@ -87,6 +88,7 @@
     const beforeActive = before.content && before.content !== "none";
     const afterActive = after.content && after.content !== "none";
     if (
+      inTopCorner &&
       beforeActive &&
       afterActive &&
       before.transform &&
@@ -127,10 +129,29 @@
     if (!svg) return false;
     const svgRect = svg.getBoundingClientRect();
     if (svgRect.width > 34 || svgRect.height > 34) return false;
-    const shapes = svg.querySelectorAll("path, line, polyline, polygon, rect, circle, use");
-    if (shapes.length >= 1 && shapes.length <= 6) return true;
+
     const cls = typeof svg.className === "object" ? svg.className.baseVal : svg.className;
-    return hasCloseKeyword(cls || "");
+    const useEl = svg.querySelector("use");
+    const useHref = useEl
+      ? useEl.getAttribute("href") || useEl.getAttribute("xlink:href") || ""
+      : "";
+    const svgAttrs = [
+      svg.getAttribute("aria-label") || "",
+      svg.getAttribute("title") || "",
+      svg.id || "",
+      cls || "",
+      svg.getAttribute("data-icon") || "",
+      svg.getAttribute("data-testid") || "",
+      useHref
+    ].join(" ");
+    if (hasCloseKeyword(svgAttrs)) return true;
+    const parentHasCloseKeyword = el !== svg && hasCloseKeyword(getElementAttrs(el, true));
+    if (!parentHasCloseKeyword && NON_CLOSE_ICON_RE.test(normalizeTokenText(svgAttrs))) {
+      return false;
+    }
+
+    const shapes = svg.querySelectorAll("path, line, polyline, polygon, rect, circle, use");
+    return shapes.length >= 1 && shapes.length <= 6;
   }
 
   function hasCompactCloseImg(el) {

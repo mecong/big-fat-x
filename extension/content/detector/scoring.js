@@ -21,7 +21,8 @@
     registerAddedNodes,
     collectSearchRoots,
     querySelectorAllInRoots,
-    querySelectorAllDeep
+    querySelectorAllDeep,
+    getIframeTargetOrigin
   } = NS.dom;
   const {
     hasScrollLock,
@@ -138,7 +139,7 @@
       (/account|profile|avatar|аккаунт|профиль|conta google|cuenta de google|google apps|settings|настройки|sign in|log in|войти/i.test(
         attrs
       ) ||
-        /(?<![\p{L}\p{N}])(?:trash|delete|plus|minus|increment|decrement|add)(?![\p{L}\p{N}])/iu.test(
+        /(?<![\p{L}\p{N}])(?:trash|delete|plus|minus|increment|decrement|add|switch|swap|quantity|qty|stepper|increase|decrease)(?![\p{L}\p{N}])/iu.test(
           normalizedAttrs
         )) &&
       !hasKeyword &&
@@ -241,7 +242,6 @@
   }
 
   function findCloseButtons(docRoots, options) {
-    const startTime = performance.now();
     const budgetMs =
       options && typeof options.budgetMs === "number" ? options.budgetMs : CONFIG.SCAN_BUDGET_MS;
     const useCache = !(options && options.bypassCache);
@@ -249,18 +249,28 @@
     const roots = docRoots || collectSearchRoots(document);
     const containers = collectOverlayContainers(roots);
     lastOverlayIframes = extractOverlayIframes(containers);
-    containers.sort((a, b) => Number(b.isStrongModal) - Number(a.isStrongModal));
+    containers.sort((a, b) => {
+      const dialogDiff = Number(Boolean(b.isDialog)) - Number(Boolean(a.isDialog));
+      if (dialogDiff !== 0) return dialogDiff;
+      const strongDiff = Number(Boolean(b.isStrongModal)) - Number(Boolean(a.isStrongModal));
+      if (strongDiff !== 0) return strongDiff;
+      return (b.zIndex || 0) - (a.zIndex || 0);
+    });
 
     const matches = [];
     const seenTargets = new Set();
     const now = Date.now();
+    const loopStart = performance.now();
 
     for (let i = 0; i < containers.length; i += 1) {
-      if (i > 0 && performance.now() - startTime > budgetMs) {
+      if (i > 0 && performance.now() - loopStart > budgetMs) {
         break;
       }
 
-      const { container, isStrongModal } = containers[i];
+      const { container, isDialog, isStrongModal } = containers[i];
+      if (!isDialog && matches.some((m) => m.container !== container && m.container.contains(container))) {
+        continue;
+      }
       const containerRect = container.getBoundingClientRect();
       const childCount = container.childElementCount;
       const rectKey = `${Math.round(containerRect.left)},${Math.round(containerRect.top)},${Math.round(containerRect.width)},${Math.round(containerRect.height)}`;
@@ -318,14 +328,14 @@
       }
     }
 
-    if (performance.now() - startTime > budgetMs) {
+    if (performance.now() - loopStart > budgetMs) {
       return matches;
     }
 
     const matchedContainers = matches.map((m) => m.container);
     const standaloneCandidates = querySelectorAllInRoots(roots, "button, [role='button'], a");
     for (let i = 0; i < standaloneCandidates.length; i += 1) {
-      if ((i & 31) === 31 && performance.now() - startTime > budgetMs) {
+      if ((i & 31) === 31 && performance.now() - loopStart > budgetMs) {
         break;
       }
       const el = standaloneCandidates[i];
@@ -459,6 +469,10 @@
       viewport: { w: global.innerWidth, h: global.innerHeight },
       scrollLocked: hasScrollLock(),
       matchedCount: matches.length,
+      overlay:
+        global.BFXOverlay && typeof global.BFXOverlay.getDebugInfo === "function"
+          ? global.BFXOverlay.getDebugInfo()
+          : null,
       containers: containerReports
     };
   }
@@ -485,6 +499,7 @@
     invalidateCache,
     markAsOverlayFrame: markFrameAsOverlay,
     getOverlayIframes,
-    getLastOverlayIframes
+    getLastOverlayIframes,
+    getIframeTargetOrigin
   };
 })(window);

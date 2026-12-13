@@ -71,6 +71,8 @@
     /(?<![\p{L}\p{N}])(?:modal|popup|pop up|dialog|cookie|consent|gdpr|banner|overlay|newsletter|subscribe|drawer|promo|popover|notification|toast)(?![\p{L}\p{N}])/iu;
   const NON_CLOSE_WIDGET_RE =
     /(?<![\p{L}\p{N}])(?:chat|intercom|crisp|zendesk|messenger|support|help|widget|launcher|feedback|scroll|back to top|account|profile|avatar|menu)(?![\p{L}\p{N}])/iu;
+  const NON_CLOSE_ICON_RE =
+    /(?<![\p{L}\p{N}])(?:arrow|chevron|caret|switch|swap|search|magnify|trash|plus|minus|edit|pencil|copy|share|download|upload|refresh|reload|sync|settings|gear|cog|menu|hamburger|kebab|ellipsis|user|account|profile|avatar|bell|star|heart|bookmark|pin|lock|unlock|eye|filter|sort|question|checkmark|home|external|expand|fullscreen|minimize|maximize|play|pause|volume|mute|chat|comment|mail|inbox|calendar|clock|sun|moon|globe|translate|logout|login|send|submit|reply|attach|mic|microphone|emoji)(?![\p{L}\p{N}])/iu;
 
   const CLOSE_SYMBOL_SET = new Set(["×", "✕", "✖", "╳", "✗", "✘", "⨉", "❌", "✖️", "⨯"]);
   const AMBIGUOUS_X_SET = new Set(["x", "X"]);
@@ -94,6 +96,7 @@
     CLOSE_KEYWORD_RE,
     MODAL_KEYWORD_RE,
     NON_CLOSE_WIDGET_RE,
+    NON_CLOSE_ICON_RE,
     CLOSE_SYMBOL_SET,
     AMBIGUOUS_X_SET,
     CLOSE_WORD_SET,

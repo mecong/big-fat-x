@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "test": "node tests/regression.mjs",
+    "test:webkit": "BFX_BROWSER=webkit node tests/regression.mjs",
     "lint": "eslint extension tools tests",
     "format": "prettier --write \"extension/**/*.{js,css,html,json}\" \"tools/**/*.mjs\" \"tests/**/*.mjs\"",
     "format:check": "prettier --check \"extension/**/*.{js,css,html,json}\" \"tools/**/*.mjs\" \"tests/**/*.mjs\"",

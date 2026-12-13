@@ -33,7 +33,7 @@
   "copyJsonBtn": { "message": "Копировать JSON" },
   "statusOnlyExtension": { "message": "Доступно только в расширении" },
   "statusNoTab": { "message": "Активная вкладка не найдена" },
-  "statusScriptsUnavailable": { "message": "На этой странице скрипты недоступны" },
+  "statusScriptsUnavailable": { "message": "Скрипты недоступны — обновите страницу и повторите" },
   "statusCopied": { "message": "Скопировано! Модалок: $1, кнопок: $2" },
   "statusCopyFailed": { "message": "Не удалось скопировать в буфер" },
   "btnAriaLabel": { "message": "Закрыть окно (Big Fat X)" },

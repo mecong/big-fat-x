@@ -90,12 +90,87 @@
     disabledHosts: []
   };
 
-  function hasChromeStorage() {
-    return (
-      typeof chrome !== "undefined" &&
-      chrome.storage &&
-      chrome.storage.sync
-    );
+  function hasSyncStorage() {
+    try {
+      return typeof chrome !== "undefined" && Boolean(chrome.storage && chrome.storage.sync);
+    } catch (_err) {
+      return false;
+    }
+  }
+
+  function hasLocalStorageArea() {
+    try {
+      return typeof chrome !== "undefined" && Boolean(chrome.storage && chrome.storage.local);
+    } catch (_err) {
+      return false;
+    }
+  }
+
+  function getRuntimeError() {
+    try {
+      return typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.lastError
+        ? chrome.runtime.lastError
+        : null;
+    } catch (_err) {
+      return null;
+    }
+  }
+
+  let activeArea = hasSyncStorage() ? "sync" : hasLocalStorageArea() ? "local" : null;
+
+  function getFromArea(area) {
+    return new Promise((resolve, reject) => {
+      try {
+        chrome.storage[area].get(DEFAULT_SETTINGS, (items) => {
+          const err = getRuntimeError();
+          if (err) {
+            reject(err);
+            return;
+          }
+          resolve(normalize(items));
+        });
+      } catch (err) {
+        reject(err);
+      }
+    });
+  }
+
+  function setInArea(area, value) {
+    return new Promise((resolve, reject) => {
+      try {
+        chrome.storage[area].set(value, () => {
+          const err = getRuntimeError();
+          if (err) {
+            reject(err);
+            return;
+          }
+          resolve(value);
+        });
+      } catch (err) {
+        reject(err);
+      }
+    });
+  }
+
+  function loadFromWebStorage() {
+    try {
+      const raw = global.localStorage ? global.localStorage.getItem(STORAGE_KEY) : null;
+      return normalize(raw ? JSON.parse(raw) : null);
+    } catch (_err) {
+      return normalize(null);
+    }
+  }
+
+  function saveToWebStorage(next) {
+    try {
+      if (global.localStorage) {
+        global.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      }
+    } catch (_err) {
+      // Ignore storage errors in restricted contexts
+    }
+    global.dispatchEvent(new CustomEvent("bfx-settings-changed", { detail: next }));
+    return next;
   }
 
   function normalize(raw) {
@@ -134,59 +209,59 @@
   }
 
   function load() {
-    return new Promise((resolve) => {
-      if (hasChromeStorage()) {
-        chrome.storage.sync.get(DEFAULT_SETTINGS, (items) => {
-          resolve(normalize(items));
-        });
-        return;
-      }
-
-      try {
-        const raw = global.localStorage
-          ? global.localStorage.getItem(STORAGE_KEY)
-          : null;
-        resolve(normalize(raw ? JSON.parse(raw) : null));
-      } catch (_err) {
-        resolve(normalize(null));
-      }
-    });
+    if (activeArea === "sync") {
+      return getFromArea("sync").catch(() => {
+        if (hasLocalStorageArea()) {
+          activeArea = "local";
+          return getFromArea("local").catch(() => loadFromWebStorage());
+        }
+        return loadFromWebStorage();
+      });
+    }
+    if (activeArea === "local") {
+      return getFromArea("local").catch(() => loadFromWebStorage());
+    }
+    return Promise.resolve(loadFromWebStorage());
   }
 
   function save(partial) {
     return load().then((current) => {
       const next = normalize(Object.assign({}, current, partial || {}));
-      if (hasChromeStorage()) {
-        return new Promise((resolve) => {
-          chrome.storage.sync.set(next, () => resolve(next));
+      if (activeArea === "sync") {
+        return setInArea("sync", next).catch(() => {
+          if (hasLocalStorageArea()) {
+            activeArea = "local";
+            return setInArea("local", next).catch(() => saveToWebStorage(next));
+          }
+          return saveToWebStorage(next);
         });
       }
-
-      try {
-        if (global.localStorage) {
-          global.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-        }
-      } catch (_err) {
-        // Ignore storage errors in restricted contexts
+      if (activeArea === "local") {
+        return setInArea("local", next).catch(() => saveToWebStorage(next));
       }
-      global.dispatchEvent(
-        new CustomEvent("bfx-settings-changed", { detail: next })
-      );
-      return next;
+      return saveToWebStorage(next);
     });
   }
 
   function subscribe(callback) {
     if (typeof callback !== "function") return function () {};
 
-    if (hasChromeStorage() && chrome.storage.onChanged) {
-      const listener = (changes, areaName) => {
-        if (areaName !== "sync") return;
-        load().then(callback);
-      };
-      chrome.storage.onChanged.addListener(listener);
-      return () => chrome.storage.onChanged.removeListener(listener);
-    }
+    try {
+      if ((hasSyncStorage() || hasLocalStorageArea()) && chrome.storage.onChanged) {
+        const listener = (_changes, areaName) => {
+          if (areaName !== "sync" && areaName !== "local") return;
+          getFromArea(areaName)
+            .catch(() => load())
+            .then(callback);
+        };
+        chrome.storage.onChanged.addListener(listener);
+        return () => {
+          try {
+            chrome.storage.onChanged.removeListener(listener);
+          } catch (_err) {}
+        };
+      }
+    } catch (_err) {}
 
     const customListener = (event) => {
       callback(normalize(event.detail));
@@ -205,9 +280,7 @@
 
   function buildReportUrl(diagnostics, reason) {
     const t =
-      global.BFXI18n && typeof global.BFXI18n.t === "function"
-        ? global.BFXI18n.t
-        : (k) => k;
+      global.BFXI18n && typeof global.BFXI18n.t === "function" ? global.BFXI18n.t : (k) => k;
     const resolvedReason = reason || t("reportReasonDefault");
     const host = (diagnostics && diagnostics.host) || "unknown";
     const title = `[Big Fat X] ${resolvedReason}: ${host}`;

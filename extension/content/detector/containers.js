@@ -74,12 +74,17 @@
 
   function isTopNavHeader(el, rect) {
     const tag = el.tagName;
+    if (
+      (tag === "HEADER" || tag === "NAV" || el.getAttribute("role") === "banner") &&
+      !el.matches('[role="dialog"], [aria-modal="true"]') &&
+      rect.top <= 10 &&
+      rect.height <= 140
+    ) {
+      return true;
+    }
     const idClass = `${el.id || ""} ${typeof el.className === "string" ? el.className : ""}`;
     if (hasModalKeyword(idClass)) return false;
 
-    if (tag === "HEADER" || tag === "NAV") {
-      return rect.top <= 10 && rect.height <= 140;
-    }
     if (rect.top <= 4 && rect.height <= 125 && rect.width > global.innerWidth * 0.8) {
       return true;
     }
@@ -276,7 +281,7 @@
       if (!isDialog && zIndex < 1 && !hasKeyword) return;
 
       let container = el;
-      let hasBackdrop = scrollLocked || isLikelyBackdrop(el, rect);
+      let hasBackdrop = (pos !== "sticky" && scrollLocked) || isLikelyBackdrop(el, rect);
 
       if (rect.width >= global.innerWidth * 0.88 && rect.height >= global.innerHeight * 0.88) {
         const unwrapped = unwrapBackdropContainer(el);
@@ -291,7 +296,9 @@
 
       results.push({
         container,
-        isStrongModal: Boolean(isDialog || hasBackdrop || hasKeyword)
+        isDialog: Boolean(isDialog),
+        isStrongModal: Boolean(isDialog || hasBackdrop || hasKeyword),
+        zIndex
       });
     });
 
@@ -309,16 +316,28 @@
         frameContainer = document.documentElement;
       }
       if (frameContainer && frameContainer.isConnected) {
-        results.push({ container: frameContainer, isStrongModal: false });
+        results.push({
+          container: frameContainer,
+          isDialog: false,
+          isStrongModal: false,
+          zIndex: 0
+        });
       }
     }
 
     const uniqueMap = new Map();
     results.forEach((item) => {
       const existing = uniqueMap.get(item.container);
-      if (!existing || (!existing.isStrongModal && item.isStrongModal)) {
+      if (!existing) {
         uniqueMap.set(item.container, item);
+        return;
       }
+      uniqueMap.set(item.container, {
+        container: item.container,
+        isDialog: existing.isDialog || item.isDialog,
+        isStrongModal: existing.isStrongModal || item.isStrongModal,
+        zIndex: Math.max(existing.zIndex || 0, item.zIndex || 0)
+      });
     });
 
     return Array.from(uniqueMap.values());

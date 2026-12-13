@@ -10,3 +10,8 @@ dist/
 .vscode/
 .DS_Store
 node_modules/
+safari/build/
+DerivedData/
+xcuserdata/
+*.xcarchive
+*.xcuserstate

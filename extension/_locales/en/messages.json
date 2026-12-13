@@ -33,7 +33,7 @@
   "copyJsonBtn": { "message": "Copy JSON" },
   "statusOnlyExtension": { "message": "Available in extension only" },
   "statusNoTab": { "message": "Active tab not found" },
-  "statusScriptsUnavailable": { "message": "Scripts are unavailable on this page" },
+  "statusScriptsUnavailable": { "message": "Scripts unavailable — reload the page and try again" },
   "statusCopied": { "message": "Copied! Modals: $1, buttons: $2" },
   "statusCopyFailed": { "message": "Failed to copy to clipboard" },
   "btnAriaLabel": { "message": "Close popup (Big Fat X)" },
