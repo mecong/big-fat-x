@@ -719,7 +719,10 @@ async function main() {
           document.body.appendChild(sdk);
         });
 
-        assert((await waitForButtonCount(page, 1)) === 1, "Expected 1 button on OneTrust fade modal");
+        assert(
+          (await waitForButtonCount(page, 1)) === 1,
+          "Expected 1 button on OneTrust fade modal"
+        );
         await clickFirstBfxButton(page);
         await page.waitForTimeout(50);
         assert(
@@ -738,7 +741,10 @@ async function main() {
           return { toastOpen };
         });
 
-        assert((await getVisibleButtonCount(page)) === 0, "Expected 0 buttons after fade-out close");
+        assert(
+          (await getVisibleButtonCount(page)) === 0,
+          "Expected 0 buttons after fade-out close"
+        );
         assert(!state.toastOpen, "False click-failed toast appeared during OneTrust fade-out");
       }
     )) && allPassed;

@@ -1042,7 +1042,11 @@
 
     activeItems = nextItems;
     lastSettingsSig = sig;
-    if (failedToastTarget && !nextTargets.has(failedToastTarget) && !isElementStillVisible(failedToastTarget)) {
+    if (
+      failedToastTarget &&
+      !nextTargets.has(failedToastTarget) &&
+      !isElementStillVisible(failedToastTarget)
+    ) {
       hideToast();
     }
     if (activeItems.length === 0) {

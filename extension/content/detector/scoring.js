@@ -268,7 +268,10 @@
       }
 
       const { container, isDialog, isStrongModal } = containers[i];
-      if (!isDialog && matches.some((m) => m.container !== container && m.container.contains(container))) {
+      if (
+        !isDialog &&
+        matches.some((m) => m.container !== container && m.container.contains(container))
+      ) {
         continue;
       }
       const containerRect = container.getBoundingClientRect();
