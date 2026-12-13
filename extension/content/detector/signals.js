@@ -110,7 +110,7 @@
       return true;
     }
 
-    if (el.children.length === 0 && hasNoText) {
+    if (inTopCorner && el.children.length === 0 && hasNoText) {
       if (rect.width <= 36 && rect.height <= 36) {
         const bgImg = (precomputedStyle || global.getComputedStyle(el)).backgroundImage || "";
         if (bgImg.startsWith("url(")) {

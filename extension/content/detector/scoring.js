@@ -23,7 +23,13 @@
     querySelectorAllInRoots,
     querySelectorAllDeep
   } = NS.dom;
-  const { hasScrollLock, collectOverlayContainers } = NS.containers;
+  const {
+    hasScrollLock,
+    collectOverlayContainers,
+    markAsOverlayFrame,
+    extractOverlayIframes,
+    getOverlayIframes
+  } = NS.containers;
   const {
     isInsideSearchControl,
     isInsideWideActionControl,
@@ -35,6 +41,7 @@
   } = NS.signals;
 
   let containerCache = new WeakMap();
+  let lastOverlayIframes = [];
 
   function invalidateCache() {
     containerCache = new WeakMap();
@@ -106,6 +113,7 @@
     const inTopCorner = inTopBand && (inRightCorner || inLeftCorner);
 
     const attrs = getElementAttrs(el, true);
+    const normalizedAttrs = normalizeTokenText(attrs);
     const hasKeyword = hasCloseKeyword(attrs);
     const directText = getDirectText(el);
     const directTextLower = directText.toLowerCase();
@@ -119,7 +127,7 @@
     const hasCloseSymbol = isSymbolClose || isAmbiguousX;
 
     if (
-      /\bsearch\b|search-icon|search-btn|magnify|поиск/i.test(attrs) &&
+      /(?<![\p{L}\p{N}])(?:search|magnify|поиск)(?![\p{L}\p{N}])/iu.test(normalizedAttrs) &&
       !hasKeyword &&
       !hasCloseText
     ) {
@@ -127,9 +135,12 @@
     }
 
     if (
-      /account|profile|avatar|аккаунт|профиль|conta google|cuenta de google|google apps|settings|настройки|sign in|log in|войти/i.test(
+      (/account|profile|avatar|аккаунт|профиль|conta google|cuenta de google|google apps|settings|настройки|sign in|log in|войти/i.test(
         attrs
-      ) &&
+      ) ||
+        /(?<![\p{L}\p{N}])(?:trash|delete|plus|minus|increment|decrement|add)(?![\p{L}\p{N}])/iu.test(
+          normalizedAttrs
+        )) &&
       !hasKeyword &&
       !hasCloseText
     ) {
@@ -237,6 +248,7 @@
 
     const roots = docRoots || collectSearchRoots(document);
     const containers = collectOverlayContainers(roots);
+    lastOverlayIframes = extractOverlayIframes(containers);
     containers.sort((a, b) => Number(b.isStrongModal) - Number(a.isStrongModal));
 
     const matches = [];
@@ -455,11 +467,24 @@
     return getDiagnostics();
   }
 
+  function markFrameAsOverlay() {
+    const changed = markAsOverlayFrame();
+    if (changed) invalidateCache();
+    return changed;
+  }
+
+  function getLastOverlayIframes() {
+    return lastOverlayIframes;
+  }
+
   global.BFXDetector = {
     findCloseButtons,
     getDiagnostics,
     debug,
     registerAddedNodes,
-    invalidateCache
+    invalidateCache,
+    markAsOverlayFrame: markFrameAsOverlay,
+    getOverlayIframes,
+    getLastOverlayIframes
   };
 })(window);

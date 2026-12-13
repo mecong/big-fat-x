@@ -404,6 +404,91 @@ async function main() {
       }
     )) && allPassed;
 
+  allPassed =
+    (await runCase(
+      "20. Fixed overlay iframe (Yandex ID style) detects close button inside iframe and closes",
+      async () => {
+        await page.click("#openIframePopupBtn");
+        const frame = page.frames().find((f) => f.url().includes("iframe-popup.html"));
+        assert(frame, "Could not find iframe-popup.html frame");
+
+        const count = await waitForButtonCount(frame, 1, 2000);
+        assert(count === 1, `Expected 1 button inside overlay iframe, got ${count}`);
+
+        await frame.locator('[data-bfx-host="true"] .bfx-btn').first().click({ timeout: 3000 });
+        await page.waitForTimeout(250);
+        const hidden = await page
+          .locator("#yandexIdIframe")
+          .evaluate((el) => el.classList.contains("is-hidden"));
+        assert(hidden, "Overlay iframe did not close");
+      }
+    )) && allPassed;
+
+  allPassed =
+    (await runCase(
+      "21. Amazon-style cart sidebar sprite icons (trash/add) produce 0 buttons",
+      async () => {
+        await page.click("#toggleAmazonCartBtn");
+        await page.waitForTimeout(350);
+        const count = await getVisibleButtonCount(page);
+        await page.click("#toggleAmazonCartBtn");
+        await page.waitForTimeout(150);
+        assert(count === 0, `Expected 0 buttons on Amazon cart sidebar, got ${count}`);
+      }
+    )) && allPassed;
+
+  allPassed =
+    (await runCase(
+      "22. SeekingAlpha-style fixed left navigation sidebar (group/aside) produces 0 buttons",
+      async () => {
+        await page.click("#toggleLeftNavSidebarBtn");
+        await page.waitForTimeout(350);
+        const count = await getVisibleButtonCount(page);
+        await page.click("#toggleLeftNavSidebarBtn");
+        await page.waitForTimeout(150);
+        assert(count === 0, `Expected 0 buttons on left navigation sidebar, got ${count}`);
+      }
+    )) && allPassed;
+
+  allPassed =
+    (await runCase(
+      "23. VC.ru-style sticky bar search icon (icon--search_enhanced) produces 0 buttons",
+      async () => {
+        await page.click("#toggleStickySearchBarBtn");
+        await page.waitForTimeout(350);
+        const count = await getVisibleButtonCount(page);
+        await page.click("#toggleStickySearchBarBtn");
+        await page.waitForTimeout(150);
+        assert(count === 0, `Expected 0 buttons on sticky search bar, got ${count}`);
+      }
+    )) && allPassed;
+
+  allPassed =
+    (await runCase(
+      "24. Shadow DOM cookie banner (WPConsent-style) removes Big Fat X immediately on click",
+      async () => {
+        await page.click("#openShadowConsentBtn");
+        const count = await waitForButtonCount(page, 1);
+        assert(count === 1, `Expected 1 button on Shadow DOM cookie banner, got ${count}`);
+
+        await clickFirstBfxButton(page);
+        await page.waitForTimeout(150);
+
+        const afterCount = await getVisibleButtonCount(page);
+        assert(
+          afterCount === 0,
+          `Expected 0 buttons after closing Shadow DOM banner, got ${afterCount}`
+        );
+        const hidden = await page.evaluate(() => {
+          const host = document.getElementById("shadowConsentHost");
+          const banner =
+            host && host.shadowRoot && host.shadowRoot.querySelector(".wpconsent-banner");
+          return Boolean(banner && banner.classList.contains("is-hidden"));
+        });
+        assert(hidden, "Shadow DOM cookie banner did not close");
+      }
+    )) && allPassed;
+
   await browser.close();
   process.exit(allPassed ? 0 : 1);
 }

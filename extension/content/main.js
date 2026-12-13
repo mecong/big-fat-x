@@ -9,6 +9,7 @@
   let idleId = null;
   let rafPending = false;
   let observer = null;
+  const observedShadowRoots = new WeakSet();
 
   const IGNORED_TAGS = new Set(["SCRIPT", "STYLE", "LINK", "META", "NOSCRIPT"]);
   const STYLE_VISIBILITY_RE = /(?:display|visibility|opacity|position|z-index)/i;
@@ -24,6 +25,23 @@
     return true;
   }
 
+  function postOverlayHintToIframe(iframe) {
+    if (!iframe || !iframe.contentWindow) return;
+    let targetOrigin = "*";
+    try {
+      const src = iframe.getAttribute("src");
+      if (src) {
+        const parsed = new URL(src, global.location.href);
+        if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+          targetOrigin = parsed.origin;
+        }
+      }
+    } catch (_err) {}
+    try {
+      iframe.contentWindow.postMessage({ type: "BFX_IFRAME_OVERLAY_HINT" }, targetOrigin);
+    } catch (_err) {}
+  }
+
   function runScan() {
     if (!settings || !global.BFXDetector || !global.BFXOverlay) return;
     if (!isHostEnabled(settings)) {
@@ -32,6 +50,28 @@
     }
     const matches = global.BFXDetector.findCloseButtons();
     global.BFXOverlay.render(matches, settings);
+    if (observer) {
+      for (let i = 0; i < matches.length; i += 1) {
+        const target = matches[i] && matches[i].target;
+        const root = target && target.getRootNode && target.getRootNode();
+        if (root instanceof ShadowRoot && !observedShadowRoots.has(root)) {
+          observedShadowRoots.add(root);
+          observer.observe(root, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeOldValue: true,
+            attributeFilter: ["style", "class", "open", "aria-hidden"]
+          });
+        }
+      }
+    }
+    if (typeof global.BFXDetector.getLastOverlayIframes === "function") {
+      const iframes = global.BFXDetector.getLastOverlayIframes();
+      for (let i = 0; i < iframes.length; i += 1) {
+        postOverlayHintToIframe(iframes[i]);
+      }
+    }
   }
 
   function scheduleScan(delayMs) {
@@ -187,6 +227,40 @@
       capture: true,
       passive: true
     });
+
+    global.addEventListener("message", (event) => {
+      const data = event && event.data;
+      if (!data || typeof data !== "object") return;
+      if (data.type === "BFX_IFRAME_OVERLAY_HINT") {
+        if (event.source !== global.parent) return;
+        if (
+          global.BFXDetector &&
+          typeof global.BFXDetector.markAsOverlayFrame === "function" &&
+          global.BFXDetector.markAsOverlayFrame()
+        ) {
+          scheduleScan(50);
+        }
+        return;
+      }
+      if (data.type === "BFX_IFRAME_READY") {
+        if (!event.source || event.source === global) return;
+        if (global.BFXDetector && typeof global.BFXDetector.getOverlayIframes === "function") {
+          const iframes = global.BFXDetector.getOverlayIframes();
+          for (let i = 0; i < iframes.length; i += 1) {
+            if (iframes[i].contentWindow === event.source) {
+              postOverlayHintToIframe(iframes[i]);
+              break;
+            }
+          }
+        }
+      }
+    });
+
+    if (global !== global.top && global.parent) {
+      try {
+        global.parent.postMessage({ type: "BFX_IFRAME_READY" }, "*");
+      } catch (_err) {}
+    }
     if (global.visualViewport) {
       global.visualViewport.addEventListener("resize", scheduleReposition, {
         passive: true

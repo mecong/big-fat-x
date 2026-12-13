@@ -698,6 +698,115 @@
         line-height: 1;
         cursor: pointer;
       }
+
+      /* Scenario 11: Fixed overlay iframe (Yandex ID style) */
+      .yandex-id-iframe {
+        position: fixed;
+        top: 0;
+        right: 0;
+        width: 380px;
+        height: 384px;
+        border: none;
+        z-index: 9999;
+        background: transparent;
+      }
+
+      .yandex-id-iframe.is-hidden {
+        display: none;
+      }
+
+      /* Trap #9: Amazon-style right cart sidebar with sprite trash/add icons */
+      .amazon-cart-sidebar {
+        position: fixed;
+        top: 0;
+        right: 0;
+        width: 130px;
+        height: 100vh;
+        background: #ffffff;
+        border-left: 1px solid #d5d9d9;
+        z-index: 5;
+        padding: 12px 10px;
+        box-sizing: border-box;
+      }
+
+      .amazon-cart-sidebar.is-hidden {
+        display: none;
+      }
+
+      .amazon-cart-controls {
+        margin-top: 240px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border: 2px solid #ffd814;
+        border-radius: 16px;
+        padding: 4px 8px;
+      }
+
+      .amazon-cart-sidebar .a-icon {
+        width: 16px;
+        height: 16px;
+        display: inline-block;
+        cursor: pointer;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Crect width='16' height='16' fill='%23565959'/%3E%3C/svg%3E");
+        background-size: 16px 16px;
+      }
+
+      /* Trap #10: SeekingAlpha-style docked left navigation sidebar (group/aside z-modal) */
+      .left-nav-sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 240px;
+        height: 100vh;
+        background: #111827;
+        color: #f9fafb;
+        z-index: 1050;
+        padding: 20px 14px;
+        box-sizing: border-box;
+      }
+
+      .left-nav-sidebar.is-hidden {
+        display: none;
+      }
+
+      .left-nav-sidebar .collapse-rail-btn {
+        position: absolute;
+        top: 22px;
+        right: 0;
+        width: 24px;
+        height: 24px;
+        border: none;
+        background: rgba(255, 255, 255, 0.14);
+        color: #ffffff;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        padding: 0;
+      }
+
+      /* Trap #11: VC.ru-style sticky header bar at y=250 with icon--search_enhanced */
+      .bar.bar--top {
+        position: fixed;
+        top: 250px;
+        left: 0;
+        right: 0;
+        height: 60px;
+        background: #1f2937;
+        color: #ffffff;
+        z-index: 10;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 12px;
+        padding: 0 24px;
+        box-sizing: border-box;
+      }
+
+      .bar.bar--top.is-hidden {
+        display: none;
+      }
     </style>
   </head>
   <body>
@@ -739,6 +848,11 @@
           <button type="button" class="ui-btn" id="openHabrBannerBtn">Промо-баннер (Habr)</button>
           <button type="button" class="ui-btn" id="openSettingsModalBtn">Ловушка: Футер [Закрыть]</button>
           <button type="button" class="ui-btn" id="openSlideDrawerBtn">Выезжающий drawer (OneTrust)</button>
+          <button type="button" class="ui-btn" id="openIframePopupBtn">Виджет в iframe (Яндекс ID)</button>
+          <button type="button" class="ui-btn" id="toggleAmazonCartBtn">Ловушка: Корзина Amazon</button>
+          <button type="button" class="ui-btn" id="toggleLeftNavSidebarBtn">Ловушка: Левый сайдбар (SeekingAlpha)</button>
+          <button type="button" class="ui-btn" id="toggleStickySearchBarBtn">Ловушка: Поиск в баре (vc.ru)</button>
+          <button type="button" class="ui-btn" id="openShadowConsentBtn">Cookie-баннер в Shadow DOM</button>
         </div>
         <div class="status-log" id="statusLog"></div>
       </section>
@@ -962,6 +1076,60 @@
       <p>Выезжающая панель слева (420ms transition). Big Fat X должен доехать за крестиком в правый верхний угол панели.</p>
     </div>
 
+    <!-- Scenario 11: Fixed overlay iframe (Yandex ID style) -->
+    <iframe
+      id="yandexIdIframe"
+      class="yandex-id-iframe is-hidden"
+      src="./iframe-popup.html"
+      title="Yandex ID"
+    ></iframe>
+
+    <!-- Trap #9: Amazon-style right cart sidebar with sprite trash/add icons -->
+    <div class="amazon-cart-sidebar is-hidden" id="amazonCartSidebar" role="dialog">
+      <div style="font-size:12px;font-weight:700;text-align:center">Subtotal</div>
+      <div class="amazon-cart-controls">
+        <span class="a-icon a-icon-small-trash"></span>
+        <span style="font-size:12px;font-weight:600">1</span>
+        <span class="a-icon a-icon-small-add"></span>
+      </div>
+    </div>
+
+    <!-- Trap #10: SeekingAlpha-style docked left navigation sidebar (group/aside z-modal) -->
+    <div class="group/aside fixed z-modal left-nav-sidebar is-hidden" id="leftNavSidebar">
+      <button type="button" class="collapse-rail-btn" aria-label="Collapse sidebar">
+        <svg class="rotate-90" width="14" height="14" viewBox="0 0 14 14" fill="currentColor">
+          <path d="M4 5l3 3 3-3"></path>
+        </svg>
+      </button>
+      <div style="font-weight:700;margin-bottom:16px">Seeking Alpha</div>
+      <nav style="display:flex;flex-direction:column;gap:8px;font-size:13px">
+        <a href="#home" style="color:#d1d5db;text-decoration:none">Home</a>
+        <a href="#news" style="color:#d1d5db;text-decoration:none">Market News</a>
+      </nav>
+    </div>
+
+    <!-- Trap #11: VC.ru-style sticky header bar at y=250 with icon--search_enhanced -->
+    <div class="bar bar--top is-hidden" id="stickySearchBar">
+      <svg
+        class="icon icon--search_enhanced"
+        width="24"
+        height="24"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        style="cursor: pointer"
+      >
+        <circle cx="11" cy="11" r="7"></circle>
+        <line x1="16.5" y1="16.5" x2="21" y2="21"></line>
+      </svg>
+      <button type="button" class="ui-btn">Написать</button>
+      <button type="button" class="ui-btn">Войти</button>
+    </div>
+
+    <!-- Scenario 12: Shadow DOM cookie banner (WPConsent-style) -->
+    <div id="shadowConsentHost"></div>
+
     <!-- Scenario 9: Habr-style fixed bottom promo banner with close-icon inside tall button & promo card -->
     <svg width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
       <defs>
@@ -1029,6 +1197,10 @@
         const habrBanner = document.getElementById("habrBannerContainer");
         const settingsModal = document.getElementById("settingsModalBackdrop");
         const slideDrawer = document.getElementById("slideDrawer");
+        const yandexIdIframe = document.getElementById("yandexIdIframe");
+        const amazonCartSidebar = document.getElementById("amazonCartSidebar");
+        const leftNavSidebar = document.getElementById("leftNavSidebar");
+        const stickySearchBar = document.getElementById("stickySearchBar");
 
         document.getElementById("closeNewsletterBtn").addEventListener("click", () => {
           newsletter.classList.add("is-hidden");
@@ -1160,6 +1332,84 @@
           slideDrawer.classList.remove("is-open");
           slideDrawer.classList.add("is-hidden");
           setStatus("Закрыт выезжающий drawer!");
+        });
+
+        document.getElementById("openIframePopupBtn").addEventListener("click", () => {
+          yandexIdIframe.classList.remove("is-hidden");
+        });
+        window.addEventListener("message", (event) => {
+          if (event && event.data && event.data.type === "PG_CLOSE_IFRAME") {
+            yandexIdIframe.classList.add("is-hidden");
+            setStatus("Закрыт виджет в iframe (Яндекс ID)!");
+          }
+        });
+
+        document.getElementById("toggleAmazonCartBtn").addEventListener("click", () => {
+          amazonCartSidebar.classList.toggle("is-hidden");
+        });
+
+        document.getElementById("toggleLeftNavSidebarBtn").addEventListener("click", () => {
+          leftNavSidebar.classList.toggle("is-hidden");
+        });
+
+        document.getElementById("toggleStickySearchBarBtn").addEventListener("click", () => {
+          stickySearchBar.classList.toggle("is-hidden");
+        });
+
+        const shadowConsentHost = document.getElementById("shadowConsentHost");
+        const shadowConsentRoot = shadowConsentHost.attachShadow({ mode: "open" });
+        shadowConsentRoot.innerHTML = `
+          <style>
+            .wpconsent-banner {
+              position: fixed;
+              left: 0;
+              right: 0;
+              bottom: 0;
+              height: 55px;
+              background: #ffffff;
+              color: #111827;
+              border-top: 1px solid #d1d5db;
+              z-index: 900000;
+              display: flex;
+              align-items: center;
+              justify-content: space-between;
+              padding: 0 24px;
+              box-sizing: border-box;
+              font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+              font-size: 13px;
+            }
+            .wpconsent-banner.is-hidden {
+              display: none;
+            }
+            .wpconsent-banner-close {
+              width: 14px;
+              height: 14px;
+              padding: 0;
+              border: none;
+              background: transparent;
+              color: #374151;
+              cursor: pointer;
+              display: inline-flex;
+              align-items: center;
+              justify-content: center;
+            }
+          </style>
+          <div class="wpconsent-banner is-hidden">
+            <span>The Onion asks for your consent to use your personal data.</span>
+            <button type="button" id="wpconsent-banner-close" class="wpconsent-banner-close" aria-label="Close">
+              <svg class="wpconsent-icon wpconsent-icon-close" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M2 2L10 10M10 2L2 10"></path>
+              </svg>
+            </button>
+          </div>
+        `;
+        const shadowBannerEl = shadowConsentRoot.querySelector(".wpconsent-banner");
+        shadowConsentRoot.getElementById("wpconsent-banner-close").addEventListener("click", () => {
+          shadowBannerEl.classList.add("is-hidden");
+          setStatus("Закрыт Shadow DOM cookie-баннер!");
+        });
+        document.getElementById("openShadowConsentBtn").addEventListener("click", () => {
+          shadowBannerEl.classList.remove("is-hidden");
         });
 
         document.getElementById("searchClearBtn").addEventListener("click", () => {

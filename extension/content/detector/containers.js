@@ -4,12 +4,55 @@
   const NS = global.__BFX_DETECTOR_INTERNAL__;
   const { CONFIG, OVERLAY_SELECTOR } = NS.constants;
   const {
+    normalizeTokenText,
     hasModalKeyword,
     isOurHost,
     isElementVisible,
     collectSearchRoots,
     querySelectorAllInRoots
   } = NS.dom;
+
+  const SIDE_NAV_RE =
+    /(?<![\p{L}\p{N}])(?:aside|sidebar|sidenav|side nav|left nav|nav rail)(?![\p{L}\p{N}])/iu;
+
+  let overlayFrameFlag = false;
+
+  function markAsOverlayFrame() {
+    if (overlayFrameFlag) return false;
+    overlayFrameFlag = true;
+    return true;
+  }
+
+  function extractOverlayIframes(containers) {
+    const out = [];
+    const seen = new Set();
+    for (let i = 0; i < containers.length; i += 1) {
+      const container = containers[i] && containers[i].container;
+      if (!container || !container.isConnected) continue;
+      if (container.tagName === "IFRAME") {
+        if (!seen.has(container)) {
+          seen.add(container);
+          out.push(container);
+        }
+        continue;
+      }
+      if (typeof container.querySelectorAll === "function") {
+        container.querySelectorAll("iframe").forEach((frame) => {
+          if (seen.has(frame) || !frame.isConnected) return;
+          const r = frame.getBoundingClientRect();
+          if (r.width >= CONFIG.CONTAINER_MIN_WIDTH && r.height >= CONFIG.CONTAINER_MIN_HEIGHT) {
+            seen.add(frame);
+            out.push(frame);
+          }
+        });
+      }
+    }
+    return out;
+  }
+
+  function getOverlayIframes(docRoots) {
+    return extractOverlayIframes(collectOverlayContainers(docRoots));
+  }
 
   function hasScrollLock() {
     const bodyOverflow = global.getComputedStyle(document.body).overflow;
@@ -18,10 +61,7 @@
   }
 
   function isLikelyBackdrop(el, rect) {
-    if (
-      rect.width < global.innerWidth * 0.85 ||
-      rect.height < global.innerHeight * 0.85
-    ) {
+    if (rect.width < global.innerWidth * 0.85 || rect.height < global.innerHeight * 0.85) {
       return false;
     }
     const style = global.getComputedStyle(el);
@@ -40,11 +80,7 @@
     if (tag === "HEADER" || tag === "NAV") {
       return rect.top <= 10 && rect.height <= 140;
     }
-    if (
-      rect.top <= 4 &&
-      rect.height <= 125 &&
-      rect.width > global.innerWidth * 0.8
-    ) {
+    if (rect.top <= 4 && rect.height <= 125 && rect.width > global.innerWidth * 0.8) {
       return true;
     }
     if (
@@ -59,17 +95,33 @@
     return false;
   }
 
+  function isSideNavRail(el, rect) {
+    if (el.matches('[role="dialog"], [aria-modal="true"], dialog[open]')) {
+      return false;
+    }
+    if (
+      rect.top > 16 ||
+      rect.height < global.innerHeight * 0.85 ||
+      rect.width > 320 ||
+      (rect.left > 16 && global.innerWidth - rect.right > 16)
+    ) {
+      return false;
+    }
+    const tag = el.tagName;
+    if (tag === "ASIDE" || tag === "NAV") return true;
+    const role = el.getAttribute("role");
+    if (role === "navigation" || role === "complementary") return true;
+    const idClass = `${el.id || ""} ${typeof el.className === "string" ? el.className : ""}`;
+    if (SIDE_NAV_RE.test(normalizeTokenText(idClass))) return true;
+    return Boolean(el.querySelector && el.querySelector('nav, [role="navigation"]'));
+  }
+
   function unwrapBackdropContainer(el) {
     let current = el;
     for (let depth = 0; depth < 8; depth += 1) {
       const visibleChildren = Array.from(current.children).filter((child) => {
         const tag = child.tagName;
-        if (
-          tag === "STYLE" ||
-          tag === "SCRIPT" ||
-          tag === "LINK" ||
-          tag === "NOSCRIPT"
-        ) {
+        if (tag === "STYLE" || tag === "SCRIPT" || tag === "LINK" || tag === "NOSCRIPT") {
           return false;
         }
         if (child.getAttribute("data-bfx-host") === "true") return false;
@@ -91,7 +143,7 @@
         }
         return Boolean(
           child.querySelector("button, a, [role='button'], input") ||
-            (child.textContent || "").trim().length > 0
+          (child.textContent || "").trim().length > 0
         );
       });
       if (modalCard) return modalCard;
@@ -202,10 +254,10 @@
         return;
       }
       if (isTopNavHeader(el, rect)) return;
+      if (isSideNavRail(el, rect)) return;
 
       const isDialog =
-        dialogSet.has(el) ||
-        el.matches('[role="dialog"], [aria-modal="true"], dialog[open]');
+        dialogSet.has(el) || el.matches('[role="dialog"], [aria-modal="true"], dialog[open]');
       const pos = style.position;
       const zIndex = parseInt(style.zIndex, 10) || 0;
       const idClass = `${el.id || ""} ${typeof el.className === "string" ? el.className : ""}`;
@@ -217,9 +269,7 @@
         rect.height <= 640;
       const isFloatingAbsolute =
         pos === "absolute" &&
-        (zIndex >= 500 ||
-          (zIndex >= 50 && hasKeyword) ||
-          (zIndex >= 10 && hasFloatingShadow));
+        (zIndex >= 500 || (zIndex >= 50 && hasKeyword) || (zIndex >= 10 && hasFloatingShadow));
       if (!isDialog && pos !== "fixed" && pos !== "sticky" && !isFloatingAbsolute) {
         return;
       }
@@ -228,10 +278,7 @@
       let container = el;
       let hasBackdrop = scrollLocked || isLikelyBackdrop(el, rect);
 
-      if (
-        rect.width >= global.innerWidth * 0.88 &&
-        rect.height >= global.innerHeight * 0.88
-      ) {
+      if (rect.width >= global.innerWidth * 0.88 && rect.height >= global.innerHeight * 0.88) {
         const unwrapped = unwrapBackdropContainer(el);
         if (
           unwrapped !== el &&
@@ -248,6 +295,24 @@
       });
     });
 
+    if (overlayFrameFlag && global !== global.top) {
+      let frameContainer = document.body;
+      if (frameContainer) {
+        const bRect = frameContainer.getBoundingClientRect();
+        if (
+          bRect.width < CONFIG.CONTAINER_MIN_WIDTH ||
+          bRect.height < CONFIG.CONTAINER_MIN_HEIGHT
+        ) {
+          frameContainer = document.documentElement;
+        }
+      } else {
+        frameContainer = document.documentElement;
+      }
+      if (frameContainer && frameContainer.isConnected) {
+        results.push({ container: frameContainer, isStrongModal: false });
+      }
+    }
+
     const uniqueMap = new Map();
     results.forEach((item) => {
       const existing = uniqueMap.get(item.container);
@@ -261,6 +326,9 @@
 
   NS.containers = {
     hasScrollLock,
-    collectOverlayContainers
+    collectOverlayContainers,
+    markAsOverlayFrame,
+    extractOverlayIframes,
+    getOverlayIframes
   };
 })(window);

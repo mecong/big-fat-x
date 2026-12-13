@@ -646,17 +646,34 @@
       target.dispatchEvent(new MouseEvent("click", eventOpts));
     }
 
-    const closedSync = !isElementStillVisible(target);
-    if (!closedSync) {
+    const closedSync =
+      !isElementStillVisible(target) ||
+      (item.container && item.container !== target && !isElementStillVisible(item.container));
+    if (closedSync) {
+      removeItem(item);
+    } else {
       setTimeout(() => {
-        if (!isElementStillVisible(target)) return;
-        if (item.container && item.container !== target && !isElementStillVisible(item.container)) {
+        if (
+          !isElementStillVisible(target) ||
+          (item.container && item.container !== target && !isElementStillVisible(item.container))
+        ) {
+          removeItem(item);
           return;
         }
         showClickFailedToast(item);
       }, 300);
     }
     return closedSync;
+  }
+
+  function removeItem(item) {
+    activeItems = activeItems.filter((x) => x !== item);
+    if (item.btn && item.btn.parentNode) {
+      item.btn.parentNode.removeChild(item.btn);
+    }
+    if (activeItems.length === 0) {
+      stopSettleLoop();
+    }
   }
 
   function openContextMenu(event, item) {
@@ -675,10 +692,7 @@
       if (item.target && item.target.setAttribute) {
         item.target.setAttribute("data-bfx-ignored", "true");
       }
-      activeItems = activeItems.filter((x) => x !== item);
-      if (item.btn && item.btn.parentNode) {
-        item.btn.parentNode.removeChild(item.btn);
-      }
+      removeItem(item);
       hideMenu();
       showHideToast();
     });
