@@ -10,7 +10,7 @@ dist/
 .vscode/
 .DS_Store
 node_modules/
-safari/build/
+safari/
 DerivedData/
 xcuserdata/
 *.xcarchive
