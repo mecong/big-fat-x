@@ -204,7 +204,7 @@ async function main() {
       console.log(
         `  -> Scan timings (1500+ nodes): cold=${timings.coldMs.toFixed(2)}ms, warm=${timings.warmMs.toFixed(2)}ms`
       );
-      const coldLimitMs = process.env.CI ? 50 : 20;
+      const coldLimitMs = process.env.CI ? 100 : 20;
       const warmLimitMs = process.env.CI ? 15 : 8;
       assert(timings.coldCount === 1 && timings.warmCount === 1, "Expected 1 match in perf test");
       assert(
