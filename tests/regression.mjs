@@ -619,8 +619,7 @@ async function main() {
           document.body.style.overflow = "hidden";
         });
         await page.click("#openUntrustedClickBtn");
-        await page.waitForTimeout(300);
-        assert((await getVisibleButtonCount(page)) === 1, "Expected 1 button on untrusted modal");
+        assert((await waitForButtonCount(page, 1)) === 1, "Expected 1 button on untrusted modal");
 
         await clickFirstBfxButton(page);
         await page.waitForTimeout(450);
@@ -861,6 +860,235 @@ async function main() {
         });
 
         assert(!matchedSendBtn, "Footer send button should not be matched as a close button");
+      }
+    )) && allPassed;
+
+  allPassed =
+    (await runCase(
+      "34. X.com-style sticky column top bar (Grok/search icon) produces 0 buttons",
+      async () => {
+        await page.evaluate(() => {
+          const col = document.createElement("div");
+          col.id = "xColTest";
+          col.style.cssText = "position:absolute;top:0;left:350px;width:598px;height:600px;";
+          col.innerHTML = `
+            <div class="bg-primary sticky top-0 z-30" style="position:sticky;top:0;width:598px;height:53px;z-index:30;display:flex;justify-content:flex-end;align-items:center;padding:0 12px;">
+              <button type="button" class="group x-button" style="width:36px;height:36px;cursor:pointer;">
+                <span class="x-button-slot">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="9"></circle>
+                    <path d="M9 15l6-6"></path>
+                  </svg>
+                </span>
+              </button>
+            </div>
+          `;
+          document.body.appendChild(col);
+        });
+
+        await page.waitForTimeout(350);
+        const count = await getVisibleButtonCount(page);
+        await page.evaluate(() => {
+          const el = document.getElementById("xColTest");
+          if (el) el.remove();
+        });
+        assert(count === 0, `Expected 0 buttons on X.com sticky column header, got ${count}`);
+      }
+    )) && allPassed;
+
+  allPassed =
+    (await runCase(
+      "35. Notion-style expanded tree-list toggle inside dialog produces 0 buttons",
+      async () => {
+        await page.evaluate(() => {
+          const dialog = document.createElement("div");
+          dialog.id = "notionMoveDialogTest";
+          dialog.setAttribute("role", "dialog");
+          dialog.style.cssText =
+            "position:fixed;top:39px;left:534px;width:330px;height:453px;z-index:999;background:#202020;color:#fff;";
+          dialog.innerHTML = `
+            <div style="padding:12px;">
+              <input type="text" placeholder="Move page to..." style="width:100%;height:32px;" />
+              <div style="margin-top:60px;">
+                <div role="treeitem" style="display:flex;align-items:center;width:300px;height:30px;">
+                  <div role="button" tabindex="0" aria-label="Close" aria-expanded="true" style="width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;">
+                    <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor">
+                      <path d="M3 4l3 3 3-3"></path>
+                    </svg>
+                  </div>
+                  <span>Incident Postmortem</span>
+                </div>
+              </div>
+            </div>
+          `;
+          document.body.appendChild(dialog);
+        });
+
+        await page.waitForTimeout(350);
+        const count = await getVisibleButtonCount(page);
+        await page.evaluate(() => {
+          const el = document.getElementById("notionMoveDialogTest");
+          if (el) el.remove();
+        });
+        assert(count === 0, `Expected 0 buttons on Notion tree-list toggle, got ${count}`);
+      }
+    )) && allPassed;
+
+  allPassed =
+    (await runCase(
+      "36. Full-viewport interstitial (ExoClick-style inset img close) closes via Big Fat X",
+      async () => {
+        try {
+          await page.evaluate(() => {
+            document.body.style.overflow = "hidden";
+            const overlay = document.createElement("div");
+            overlay.id = "ad_3959997";
+            overlay.className = "ex-over-top ex-opened";
+            overlay.style.cssText =
+              "position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,0.7);";
+
+            const closeSvg =
+              "data:image/svg+xml," +
+              encodeURIComponent(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="#fff" stroke-width="2"/></svg>'
+              );
+            const infoSvg =
+              "data:image/svg+xml," +
+              encodeURIComponent(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 13 13"><circle cx="6.5" cy="6.5" r="5" fill="#fff"/></svg>'
+              );
+
+            const closeBtn = document.createElement("div");
+            closeBtn.className = "ex-over-btn";
+            closeBtn.style.cssText =
+              "position:absolute;top:23px;right:140px;width:24px;height:26px;cursor:pointer;";
+            const closeImg = document.createElement("img");
+            closeImg.src = closeSvg;
+            closeImg.width = 24;
+            closeImg.height = 24;
+            closeBtn.appendChild(closeImg);
+            closeBtn.addEventListener("click", () => {
+              overlay.remove();
+              document.body.style.overflow = "";
+            });
+
+            const infoBtn = document.createElement("div");
+            infoBtn.className = "msg-info-button exo-info-button";
+            infoBtn.style.cssText =
+              "position:absolute;top:60px;left:148px;width:13px;height:13px;cursor:pointer;";
+            const infoImg = document.createElement("img");
+            infoImg.src = infoSvg;
+            infoImg.width = 13;
+            infoImg.height = 13;
+            infoBtn.appendChild(infoImg);
+
+            overlay.appendChild(closeBtn);
+            overlay.appendChild(infoBtn);
+            document.body.appendChild(overlay);
+          });
+
+          const count = await waitForButtonCount(page, 1);
+          assert(count === 1, `Expected 1 button on ExoClick interstitial, got ${count}`);
+
+          const matchedClose = await page.evaluate(() => {
+            const matches = window.BFXDetector.findCloseButtons(undefined, { bypassCache: true });
+            return (
+              matches.length === 1 &&
+              matches[0].target.classList.contains("ex-over-btn") &&
+              !matches[0].target.classList.contains("exo-info-button")
+            );
+          });
+          assert(matchedClose, "Expected detector to match .ex-over-btn and skip .exo-info-button");
+
+          await clickFirstBfxButton(page);
+          await page.waitForTimeout(250);
+          const stillPresent = await page.locator("#ad_3959997").count();
+          assert(stillPresent === 0, "ExoClick interstitial did not close on Big Fat X click");
+        } finally {
+          await page.evaluate(() => {
+            const overlay = document.getElementById("ad_3959997");
+            if (overlay) overlay.remove();
+            document.body.style.overflow = "";
+          });
+        }
+      }
+    )) && allPassed;
+
+  allPassed =
+    (await runCase(
+      "37. Top-layer popover overlay (AI Studio CDK style) stacks behind Big Fat X and closes",
+      async () => {
+        try {
+          await page.evaluate(() => {
+            const style = document.createElement("style");
+            style.id = "cdkTopLayerStyle";
+            style.textContent = "::backdrop { background: rgba(255, 0, 0, 0.5); }";
+            document.head.appendChild(style);
+
+            const container = document.createElement("div");
+            container.id = "cdkOverlayContainer";
+            container.className = "cdk-overlay-container";
+            container.setAttribute("popover", "manual");
+            container.style.cssText =
+              "position:fixed;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;background:transparent;pointer-events:none;z-index:1000;";
+
+            const pane = document.createElement("div");
+            pane.id = "cdk-overlay-16";
+            pane.className = "cdk-overlay-pane";
+            pane.style.cssText =
+              "position:absolute;left:8px;top:339px;width:295px;height:382px;z-index:1000;background:#1e1e1e;pointer-events:auto;";
+
+            const closeBtn = document.createElement("button");
+            closeBtn.type = "button";
+            closeBtn.setAttribute("aria-label", "Close");
+            closeBtn.style.cssText =
+              "position:absolute;top:12px;right:12px;width:32px;height:32px;cursor:pointer;";
+            const icon = document.createElement("span");
+            icon.textContent = "×";
+            closeBtn.appendChild(icon);
+            closeBtn.addEventListener("click", () => {
+              container.remove();
+            });
+
+            pane.appendChild(closeBtn);
+            container.appendChild(pane);
+            document.body.appendChild(container);
+            container.showPopover();
+          });
+
+          const count = await waitForButtonCount(page, 1);
+          assert(count === 1, `Expected 1 button on top-layer CDK overlay, got ${count}`);
+
+          const stacking = await page.evaluate(() => {
+            const host = document.querySelector('[data-bfx-host="true"]');
+            const btn = host && host.shadowRoot && host.shadowRoot.querySelector(".bfx-btn");
+            if (!host || !btn) return { ok: false };
+            const r = btn.getBoundingClientRect();
+            const cx = r.left + r.width / 2;
+            const cy = r.top + r.height / 2;
+            return {
+              ok: document.elementFromPoint(cx, cy) === host && host.matches(":popover-open"),
+              inTopLayer: host.matches(":popover-open"),
+              topTag: document.elementFromPoint(cx, cy)?.tagName || ""
+            };
+          });
+          assert(
+            stacking.ok,
+            `Expected BFX host to stack above top-layer CDK overlay (inTopLayer=${stacking.inTopLayer}, topTag=${stacking.topTag})`
+          );
+
+          await clickFirstBfxButton(page);
+          await page.waitForTimeout(250);
+          const remaining = await page.locator("#cdkOverlayContainer").count();
+          assert(remaining === 0, "Top-layer CDK overlay did not close on Big Fat X click");
+        } finally {
+          await page.evaluate(() => {
+            const container = document.getElementById("cdkOverlayContainer");
+            if (container) container.remove();
+            const style = document.getElementById("cdkTopLayerStyle");
+            if (style) style.remove();
+          });
+        }
       }
     )) && allPassed;
 

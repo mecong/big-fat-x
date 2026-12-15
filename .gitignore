@@ -15,3 +15,8 @@ DerivedData/
 xcuserdata/
 *.xcarchive
 *.xcuserstate
+
+# ─── Testing harness ──────────────────────────────
+testing/node_modules/
+testing/.pw-profile/
+testing/runs/

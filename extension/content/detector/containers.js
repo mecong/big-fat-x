@@ -72,7 +72,7 @@
     return el.children.length <= 2;
   }
 
-  function isTopNavHeader(el, rect) {
+  function isTopNavHeader(el, rect, style) {
     const tag = el.tagName;
     if (
       (tag === "HEADER" || tag === "NAV" || el.getAttribute("role") === "banner") &&
@@ -84,6 +84,16 @@
     }
     const idClass = `${el.id || ""} ${typeof el.className === "string" ? el.className : ""}`;
     if (hasModalKeyword(idClass)) return false;
+
+    if (
+      style &&
+      style.position === "sticky" &&
+      !el.matches('[role="dialog"], [aria-modal="true"], dialog[open]') &&
+      rect.top <= 10 &&
+      rect.height <= 125
+    ) {
+      return true;
+    }
 
     if (rect.top <= 4 && rect.height <= 125 && rect.width > global.innerWidth * 0.8) {
       return true;
@@ -258,7 +268,7 @@
       if (rect.width < CONFIG.CONTAINER_MIN_WIDTH || rect.height < CONFIG.CONTAINER_MIN_HEIGHT) {
         return;
       }
-      if (isTopNavHeader(el, rect)) return;
+      if (isTopNavHeader(el, rect, style)) return;
       if (isSideNavRail(el, rect)) return;
 
       const isDialog =

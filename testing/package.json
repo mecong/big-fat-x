@@ -1,0 +1,8 @@
+{
+  "name": "bfx-testing",
+  "private": true,
+  "description": "Big Fat X — automated visual testing harness",
+  "scripts": {
+    "test": "node harness/runner.js sites/big-100.json big-run"
+  }
+}

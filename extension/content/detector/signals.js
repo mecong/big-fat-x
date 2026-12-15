@@ -31,7 +31,7 @@
     const ancestor =
       el.parentElement &&
       el.parentElement.closest(
-        'button, a, [role="button"], label, li, [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"]'
+        'button, a, [role="button"], label, li, [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [role="treeitem"]'
       );
     if (ancestor && ancestor !== container && container.contains(ancestor)) {
       const aRect = ancestor.getBoundingClientRect();
@@ -39,7 +39,13 @@
         aRect.width > CONFIG.WIDE_CONTROL_MAX_WIDTH ||
         aRect.height > CONFIG.WIDE_CONTROL_MAX_HEIGHT
       ) {
-        if (hasCloseKeyword(getElementAttrs(el, true)) || CLOSE_SYMBOL_SET.has(getDirectText(el))) {
+        const isListOrMenuRow = ancestor.matches(
+          'li, [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [role="treeitem"]'
+        );
+        if (
+          !isListOrMenuRow &&
+          (hasCloseKeyword(getElementAttrs(el, true)) || CLOSE_SYMBOL_SET.has(getDirectText(el)))
+        ) {
           return false;
         }
         return true;

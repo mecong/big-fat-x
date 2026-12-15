@@ -60,6 +60,12 @@
     if (isIgnoredByUser(el)) {
       return { score: -1, signals: [], rejectedReason: "ignored_by_user" };
     }
+    if (el.hasAttribute("aria-expanded")) {
+      return { score: -1, signals: [], rejectedReason: "disclosure_toggle" };
+    }
+    if (el.hasAttribute("aria-expanded")) {
+      return { score: -1, signals: [], rejectedReason: "disclosure_toggle" };
+    }
 
     const fullTextLower = (el.textContent || "").trim().toLowerCase();
     const isTextClose = CLOSE_SYMBOL_SET.has(fullTextLower) || CLOSE_WORD_SET.has(fullTextLower);
@@ -75,6 +81,9 @@
 
     if (el.closest("header, nav") && !isStrongModal) {
       return { score: -1, signals: [], rejectedReason: "in_header_or_nav" };
+    }
+    if (el.hasAttribute("aria-expanded")) {
+      return { score: -1, signals: [], rejectedReason: "toggle_control" };
     }
     if (isInsideSearchControl(el)) {
       return { score: -1, signals: [], rejectedReason: "in_search_control" };
@@ -92,13 +101,19 @@
       const topDist = rect.top - containerRect.top;
       const rightDist = containerRect.right - rect.right;
       const leftDist = rect.left - containerRect.left;
+      const isFullViewportStrongModal =
+        isStrongModal &&
+        containerRect.width >= global.innerWidth * 0.88 &&
+        containerRect.height >= global.innerHeight * 0.88;
+      const rightCornerMaxPx = isFullViewportStrongModal
+        ? CONFIG.FULLSCREEN_RIGHT_CORNER_MAX_PX
+        : CONFIG.RIGHT_CORNER_MAX_PX;
       inTopBand =
         topDist >= -16 &&
         topDist <= Math.min(containerRect.height * CONFIG.TOP_BAND_RATIO, CONFIG.TOP_BAND_MAX_PX);
       inRightCorner =
         rightDist >= -16 &&
-        rightDist <=
-          Math.min(containerRect.width * CONFIG.RIGHT_CORNER_RATIO, CONFIG.RIGHT_CORNER_MAX_PX);
+        rightDist <= Math.min(containerRect.width * CONFIG.RIGHT_CORNER_RATIO, rightCornerMaxPx);
       inLeftCorner =
         leftDist >= -16 &&
         leftDist <=
@@ -126,6 +141,41 @@
     const isAmbiguousX = AMBIGUOUS_X_SET.has(directText) && inTopCorner && !isSocialXLink(el);
     const hasCloseText = isSymbolClose || isCloseWord || isAmbiguousX;
     const hasCloseSymbol = isSymbolClose || isAmbiguousX;
+
+    if (!inTopCorner && !hasCloseSymbol) {
+      const svgEl = el.tagName.toLowerCase() === "svg" ? el : el.querySelector("svg");
+      if (svgEl) {
+        const svgCls =
+          typeof svgEl.className === "object" ? svgEl.className.baseVal : svgEl.className;
+        const svgIdClass = `${svgEl.id || ""} ${svgCls || ""}`;
+        if (
+          /(?<![\p{L}\p{N}])(?:arrow|chevron|caret|triangle)(?![\p{L}\p{N}])/iu.test(
+            normalizeTokenText(svgIdClass)
+          )
+        ) {
+          return { score: -1, signals: [], rejectedReason: "non_close_control" };
+        }
+      }
+    }
+
+    if (!inTopCorner && !hasCloseSymbol) {
+      const svgEl = el.tagName.toLowerCase() === "svg" ? el : el.querySelector("svg");
+      if (svgEl) {
+        const svgCls =
+          (typeof svgEl.className === "string"
+            ? svgEl.className
+            : (svgEl.className && svgEl.className.baseVal) || "") +
+          " " +
+          (svgEl.id || "");
+        if (
+          /(?<![\p{L}\p{N}])(?:arrow|chevron|caret|triangle)(?![\p{L}\p{N}])/iu.test(
+            normalizeTokenText(svgCls)
+          )
+        ) {
+          return { score: -1, signals: [], rejectedReason: "non_close_control" };
+        }
+      }
+    }
 
     if (
       /(?<![\p{L}\p{N}])(?:search|magnify|поиск)(?![\p{L}\p{N}])/iu.test(normalizedAttrs) &&
@@ -307,8 +357,15 @@
           if (score >= CONFIG.SCORE_THRESHOLD) {
             if (!best || score > best.score) {
               best = { target: el, container, score };
-            } else if (score === best.score && el.contains(best.target)) {
-              best = { target: el, container, score };
+            } else if (score === best.score) {
+              if (el.contains(best.target)) {
+                best = { target: el, container, score };
+              } else if (
+                !best.target.contains(el) &&
+                el.getBoundingClientRect().right > best.target.getBoundingClientRect().right
+              ) {
+                best = { target: el, container, score };
+              }
             }
           }
         });

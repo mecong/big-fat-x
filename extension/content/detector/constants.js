@@ -24,6 +24,7 @@
     TOP_BAND_MAX_PX: 84,
     RIGHT_CORNER_RATIO: 0.25,
     RIGHT_CORNER_MAX_PX: 110,
+    FULLSCREEN_RIGHT_CORNER_MAX_PX: 280,
     LEFT_CORNER_RATIO: 0.16,
     LEFT_CORNER_MAX_PX: 64,
     SCORES: {
@@ -72,7 +73,7 @@
   const NON_CLOSE_WIDGET_RE =
     /(?<![\p{L}\p{N}])(?:chat|intercom|crisp|zendesk|messenger|support|help|widget|launcher|feedback|scroll|back to top|account|profile|avatar|menu)(?![\p{L}\p{N}])/iu;
   const NON_CLOSE_ICON_RE =
-    /(?<![\p{L}\p{N}])(?:arrow|chevron|caret|switch|swap|search|magnify|trash|plus|minus|edit|pencil|copy|share|download|upload|refresh|reload|sync|settings|gear|cog|menu|hamburger|kebab|ellipsis|user|account|profile|avatar|bell|star|heart|bookmark|pin|lock|unlock|eye|filter|sort|question|checkmark|home|external|expand|fullscreen|minimize|maximize|play|pause|volume|mute|chat|comment|mail|inbox|calendar|clock|sun|moon|globe|translate|logout|login|send|submit|reply|attach|mic|microphone|emoji)(?![\p{L}\p{N}])/iu;
+    /(?<![\p{L}\p{N}])(?:arrow|chevron|caret|triangle|switch|swap|search|magnify|trash|plus|minus|edit|pencil|copy|share|download|upload|refresh|reload|sync|settings|gear|cog|menu|hamburger|kebab|ellipsis|user|account|profile|avatar|bell|star|heart|bookmark|pin|lock|unlock|eye|filter|sort|question|checkmark|home|external|expand|fullscreen|minimize|maximize|play|pause|volume|mute|chat|comment|mail|inbox|calendar|clock|sun|moon|globe|translate|logout|login|send|submit|reply|attach|mic|microphone|emoji)(?![\p{L}\p{N}])/iu;
 
   const CLOSE_SYMBOL_SET = new Set(["×", "✕", "✖", "╳", "✗", "✘", "⨉", "❌", "✖️", "⨯"]);
   const AMBIGUOUS_X_SET = new Set(["x", "X"]);

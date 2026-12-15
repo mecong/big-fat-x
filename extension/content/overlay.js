@@ -23,9 +23,22 @@
       all: initial;
       position: fixed;
       inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      overflow: visible;
       pointer-events: none;
       z-index: 2147483647;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    :host::backdrop {
+      display: none !important;
+      background: transparent !important;
+      pointer-events: none !important;
     }
 
     .bfx-layer {
@@ -267,24 +280,62 @@
     }
   `;
 
-  function bringHostToFront() {
+  function supportsPopoverApi(el) {
+    return Boolean(
+      el && typeof el.showPopover === "function" && typeof el.hidePopover === "function"
+    );
+  }
+
+  function isHostInTopLayer() {
+    if (!hostEl || !hostEl.isConnected) return false;
+    try {
+      return hostEl.matches(":popover-open");
+    } catch (_err) {
+      return false;
+    }
+  }
+
+  function promoteHostToTopLayer(forceReopen) {
+    if (!hostEl || !hostEl.isConnected || !supportsPopoverApi(hostEl)) return;
+    try {
+      const open = isHostInTopLayer();
+      if (open) {
+        if (!forceReopen) return;
+        hostEl.hidePopover();
+      }
+      hostEl.showPopover();
+    } catch (_err) {}
+  }
+
+  function bringHostToFront(forceTopLayer) {
     if (!hostEl) return;
     if (hostEl.parentNode !== document.documentElement || hostEl.nextSibling) {
       document.documentElement.appendChild(hostEl);
     }
+    promoteHostToTopLayer(Boolean(forceTopLayer));
   }
 
-  function ensureRoot() {
+  function ensureRoot(forceTopLayer) {
     if (hostEl && hostEl.isConnected) {
-      bringHostToFront();
+      bringHostToFront(forceTopLayer);
       return;
     }
 
     hostEl = document.createElement("div");
     hostEl.setAttribute(HOST_ATTR, "true");
+    if (supportsPopoverApi(hostEl)) {
+      hostEl.setAttribute("popover", "manual");
+    }
     hostEl.style.setProperty("all", "initial", "important");
     hostEl.style.setProperty("position", "fixed", "important");
     hostEl.style.setProperty("inset", "0", "important");
+    hostEl.style.setProperty("width", "100%", "important");
+    hostEl.style.setProperty("height", "100%", "important");
+    hostEl.style.setProperty("margin", "0", "important");
+    hostEl.style.setProperty("padding", "0", "important");
+    hostEl.style.setProperty("border", "0", "important");
+    hostEl.style.setProperty("background", "transparent", "important");
+    hostEl.style.setProperty("overflow", "visible", "important");
     hostEl.style.setProperty("pointer-events", "none", "important");
     hostEl.style.setProperty("z-index", "2147483647", "important");
     shadowRoot = hostEl.attachShadow({ mode: "open" });
@@ -307,6 +358,7 @@
     shadowRoot.appendChild(toastEl);
 
     document.documentElement.appendChild(hostEl);
+    promoteHostToTopLayer(true);
 
     document.addEventListener(
       "pointerdown",
@@ -358,7 +410,7 @@
 
   function showHideToast() {
     if (global.innerHeight < 120) return;
-    ensureRoot();
+    ensureRoot(true);
     hideToast();
 
     const text = document.createElement("span");
@@ -507,7 +559,7 @@
 
   function showClickFailedToast(item) {
     if (global.innerHeight < 120 || !item) return;
-    ensureRoot();
+    ensureRoot(true);
     hideToast();
     failedToastTarget = item.target || null;
 
@@ -800,7 +852,7 @@
   function openContextMenu(event, item) {
     event.preventDefault();
     event.stopPropagation();
-    ensureRoot();
+    ensureRoot(true);
 
     menuEl.innerHTML = "";
 
@@ -987,6 +1039,31 @@
     ].join("|");
   }
 
+  function ensureHostAboveVisibleButtons() {
+    if (
+      !hostEl ||
+      !hostEl.isConnected ||
+      !supportsPopoverApi(hostEl) ||
+      typeof document.elementFromPoint !== "function"
+    ) {
+      return;
+    }
+    for (let i = 0; i < activeItems.length; i += 1) {
+      const btn = activeItems[i] && activeItems[i].btn;
+      if (!btn || !btn.isConnected || btn.style.display === "none") continue;
+      const r = btn.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) continue;
+      const cx = r.left + r.width / 2;
+      const cy = r.top + r.height / 2;
+      if (cx < 0 || cy < 0 || cx >= global.innerWidth || cy >= global.innerHeight) continue;
+      const topEl = document.elementFromPoint(cx, cy);
+      if (topEl && topEl !== hostEl && !(hostEl.contains && hostEl.contains(topEl))) {
+        bringHostToFront(true);
+      }
+      return;
+    }
+  }
+
   function render(matches, settings) {
     currentSettings = settings;
 
@@ -1052,7 +1129,10 @@
     if (activeItems.length === 0) {
       stopSettleLoop();
     } else if (hasNewItem) {
+      bringHostToFront(true);
       startSettleLoop();
+    } else {
+      ensureHostAboveVisibleButtons();
     }
   }
 
@@ -1096,6 +1176,7 @@
       }
       positionButton(item.btn, item.target, currentSettings.size);
     });
+    ensureHostAboveVisibleButtons();
   }
 
   function clear() {
@@ -1104,6 +1185,11 @@
     lastSettingsSig = "";
     if (layerEl) layerEl.innerHTML = "";
     hideMenu();
+    if (isHostInTopLayer()) {
+      try {
+        hostEl.hidePopover();
+      } catch (_err) {}
+    }
   }
 
   function getDebugInfo() {
@@ -1117,6 +1203,7 @@
     return {
       hostConnected: Boolean(hostEl && hostEl.isConnected),
       hostIsLast: Boolean(hostEl && !hostEl.nextSibling),
+      inTopLayer: isHostInTopLayer(),
       totalButtons: activeItems.length,
       visibleButtons
     };
