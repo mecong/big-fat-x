@@ -204,9 +204,17 @@ async function main() {
       console.log(
         `  -> Scan timings (1500+ nodes): cold=${timings.coldMs.toFixed(2)}ms, warm=${timings.warmMs.toFixed(2)}ms`
       );
+      const coldLimitMs = process.env.CI ? 50 : 20;
+      const warmLimitMs = process.env.CI ? 15 : 8;
       assert(timings.coldCount === 1 && timings.warmCount === 1, "Expected 1 match in perf test");
-      assert(timings.coldMs < 20, `Cold scan too slow: ${timings.coldMs.toFixed(2)}ms`);
-      assert(timings.warmMs < 8, `Warm scan too slow: ${timings.warmMs.toFixed(2)}ms`);
+      assert(
+        timings.coldMs < coldLimitMs,
+        `Cold scan too slow: ${timings.coldMs.toFixed(2)}ms (limit ${coldLimitMs}ms)`
+      );
+      assert(
+        timings.warmMs < warmLimitMs,
+        `Warm scan too slow: ${timings.warmMs.toFixed(2)}ms (limit ${warmLimitMs}ms)`
+      );
     })) && allPassed;
 
   allPassed =
@@ -1087,6 +1095,83 @@ async function main() {
             if (container) container.remove();
             const style = document.getElementById("cdkTopLayerStyle");
             if (style) style.remove();
+          });
+        }
+      }
+    )) && allPassed;
+
+  allPassed =
+    (await runCase(
+      "38. Full-screen Substack-style welcome interstitial keeps top-right X and does not unwrap to <p>",
+      async () => {
+        try {
+          await page.evaluate(() => {
+            document.body.style.overflow = "hidden";
+            const overlay = document.createElement("div");
+            overlay.id = "substackWelcomeTest";
+            overlay.style.cssText =
+              "position:fixed;inset:0;z-index:2000;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;";
+
+            const closeBtn = document.createElement("button");
+            closeBtn.type = "button";
+            closeBtn.className = "pencraft closeButton-test";
+            closeBtn.setAttribute("aria-label", "Close");
+            closeBtn.style.cssText =
+              "position:absolute;top:20px;right:20px;width:32px;height:32px;cursor:pointer;";
+            closeBtn.innerHTML =
+              '<svg class="lucide lucide-x" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+            closeBtn.addEventListener("click", () => {
+              overlay.remove();
+              document.body.style.overflow = "";
+            });
+
+            const tagline = document.createElement("p");
+            tagline.className = "publication-tagline with-cover verbose";
+            tagline.style.cssText = "width:384px;height:69px;margin:12px 0;text-align:center;";
+            tagline.textContent =
+              "ML Engineer writing about GenAI | Open Sourcerer (BERTopic, PolyFuzz, KeyBERT)";
+
+            const form = document.createElement("form");
+            form.style.cssText = "width:384px;height:64px;display:flex;gap:8px;";
+            form.innerHTML =
+              '<input type="email" placeholder="Type your email..." style="flex:1;" /><button type="submit">Subscribe</button>';
+
+            const noThanksBtn = document.createElement("button");
+            noThanksBtn.type = "button";
+            noThanksBtn.textContent = "No thanks ›";
+
+            overlay.appendChild(closeBtn);
+            overlay.appendChild(tagline);
+            overlay.appendChild(form);
+            overlay.appendChild(noThanksBtn);
+            document.body.appendChild(overlay);
+          });
+
+          const count = await waitForButtonCount(page, 1);
+          assert(count === 1, `Expected 1 button on Substack interstitial, got ${count}`);
+
+          const matched = await page.evaluate(() => {
+            const matches = window.BFXDetector.findCloseButtons(undefined, { bypassCache: true });
+            return (
+              matches.length === 1 &&
+              matches[0].target.classList.contains("closeButton-test") &&
+              matches[0].container.id === "substackWelcomeTest"
+            );
+          });
+          assert(
+            matched,
+            "Expected detector to keep #substackWelcomeTest as container and match .closeButton-test"
+          );
+
+          await clickFirstBfxButton(page);
+          await page.waitForTimeout(250);
+          const remaining = await page.locator("#substackWelcomeTest").count();
+          assert(remaining === 0, "Substack interstitial did not close on Big Fat X click");
+        } finally {
+          await page.evaluate(() => {
+            const overlay = document.getElementById("substackWelcomeTest");
+            if (overlay) overlay.remove();
+            document.body.style.overflow = "";
           });
         }
       }

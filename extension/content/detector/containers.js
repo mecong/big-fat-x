@@ -15,6 +15,28 @@
   const SIDE_NAV_RE =
     /(?<![\p{L}\p{N}])(?:aside|sidebar|sidenav|side nav|left nav|nav rail)(?![\p{L}\p{N}])/iu;
 
+  const NON_CARD_TAGS = new Set([
+    "P",
+    "H1",
+    "H2",
+    "H3",
+    "H4",
+    "H5",
+    "H6",
+    "SPAN",
+    "A",
+    "BUTTON",
+    "LABEL",
+    "IMG",
+    "SVG",
+    "UL",
+    "OL",
+    "LI",
+    "PRE",
+    "CODE",
+    "BLOCKQUOTE"
+  ]);
+
   let overlayFrameFlag = false;
 
   function markAsOverlayFrame() {
@@ -131,6 +153,19 @@
     return Boolean(el.querySelector && el.querySelector('nav, [role="navigation"]'));
   }
 
+  function hasInteractiveControl(el) {
+    if (!el || el.nodeType !== 1) return false;
+    if (el.matches("button, a, [role='button'], input, [onclick], [tabindex]")) return true;
+    if (el.querySelector("button, a, [role='button'], input, [onclick], [tabindex]")) {
+      return true;
+    }
+    const r = el.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0 && r.width <= 64 && r.height <= 64) {
+      return global.getComputedStyle(el).cursor === "pointer";
+    }
+    return false;
+  }
+
   function unwrapBackdropContainer(el) {
     let current = el;
     for (let depth = 0; depth < 8; depth += 1) {
@@ -147,6 +182,7 @@
       });
 
       const modalCard = visibleChildren.find((child) => {
+        if (NON_CARD_TAGS.has(child.tagName)) return false;
         const r = child.getBoundingClientRect();
         if (
           r.width < 160 ||
@@ -161,7 +197,15 @@
           (child.textContent || "").trim().length > 0
         );
       });
-      if (modalCard) return modalCard;
+      if (modalCard) {
+        const hasInteractiveSibling = visibleChildren.some(
+          (sibling) => sibling !== modalCard && hasInteractiveControl(sibling)
+        );
+        if (hasInteractiveSibling) {
+          return el;
+        }
+        return modalCard;
+      }
 
       if (visibleChildren.length === 1) {
         current = visibleChildren[0];
