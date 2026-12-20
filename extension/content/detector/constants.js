@@ -63,13 +63,18 @@
     '[class*="newsletter" i]',
     '[class*="popover" i]',
     '[class*="notification" i]',
-    '[class*="toast" i]'
+    '[class*="toast" i]',
+    '[class*="paywall" i]',
+    '[id*="paywall" i]',
+    '[class*="tp-container" i]',
+    '[style*="position: fixed" i]',
+    '[style*="position:fixed" i]'
   ].join(",");
 
   const CLOSE_KEYWORD_RE =
     /(?<![\p{L}\p{N}])(?:close|dismiss|закрыть|schließen|schliessen|fechar|cerrar|fermer|chiudi|sluiten|zamknij|kapat|btn x|icon x|fa times|icon times|times circle)(?![\p{L}\p{N}])/iu;
   const MODAL_KEYWORD_RE =
-    /(?<![\p{L}\p{N}])(?:modal|popup|pop up|dialog|cookie|consent|gdpr|banner|overlay|newsletter|subscribe|drawer|promo|popover|notification|toast)(?![\p{L}\p{N}])/iu;
+    /(?<![\p{L}\p{N}])(?:modal|popup|pop up|dialog|cookie|consent|gdpr|banner|overlay|newsletter|subscribe|drawer|promo|popover|notification|toast|paywall)(?![\p{L}\p{N}])/iu;
   const NON_CLOSE_WIDGET_RE =
     /(?<![\p{L}\p{N}])(?:chat|intercom|crisp|zendesk|messenger|support|help|widget|launcher|feedback|scroll|back to top|account|profile|avatar|menu)(?![\p{L}\p{N}])/iu;
   const NON_CLOSE_ICON_RE =

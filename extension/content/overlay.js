@@ -954,9 +954,15 @@
     return btn;
   }
 
-  function isTargetOccluded(target, x, y) {
+  function getOccludingElement(target, x, y) {
+    if (
+      global.BFXDetector &&
+      typeof global.BFXDetector.getOccludingElement === "function"
+    ) {
+      return global.BFXDetector.getOccludingElement(target, x, y);
+    }
     if (x < 0 || y < 0 || x > global.innerWidth || y > global.innerHeight) {
-      return true;
+      return null;
     }
 
     const root = target.getRootNode && target.getRootNode();
@@ -967,7 +973,7 @@
       stack = document.elementsFromPoint(x, y);
     }
 
-    if (!stack || stack.length === 0) return false;
+    if (!stack || stack.length === 0) return null;
 
     const topEl = stack.find((el) => {
       if (!el) return false;
@@ -976,12 +982,12 @@
       return true;
     });
 
-    if (!topEl) return false;
+    if (!topEl) return null;
     if (topEl === target || target.contains(topEl) || topEl.contains(target)) {
-      return false;
+      return null;
     }
     if (topEl.shadowRoot && topEl.shadowRoot.contains(target)) {
-      return false;
+      return null;
     }
 
     // Walk up shadow hosts of target to see if topEl is an ancestor host
@@ -989,14 +995,21 @@
     while (cur) {
       const r = cur.getRootNode && cur.getRootNode();
       if (r && r.host) {
-        if (r.host === topEl || topEl.contains(r.host)) return false;
+        if (r.host === topEl || topEl.contains(r.host)) return null;
         cur = r.host;
       } else {
         break;
       }
     }
 
-    return true;
+    return topEl;
+  }
+
+  function isTargetOccluded(target, x, y) {
+    if (x < 0 || y < 0 || x > global.innerWidth || y > global.innerHeight) {
+      return true;
+    }
+    return Boolean(getOccludingElement(target, x, y));
   }
 
   function positionButton(btn, target, size) {
@@ -1192,21 +1205,64 @@
     }
   }
 
+  function describeEl(el) {
+    if (!el || !el.tagName) return "";
+    const tag = el.tagName.toLowerCase();
+    const id = el.id ? `#${el.id}` : "";
+    const rawCls =
+      typeof el.className === "string"
+        ? el.className
+        : (el.className && el.className.baseVal) || "";
+    const cls = rawCls.trim().split(/\s+/).filter(Boolean).slice(0, 2).join(".");
+    return `${tag}${id}${cls ? `.${cls}` : ""}`.slice(0, 80);
+  }
+
   function getDebugInfo() {
     let visibleButtons = 0;
+    const hidden = [];
     for (let i = 0; i < activeItems.length; i += 1) {
-      const btn = activeItems[i] && activeItems[i].btn;
+      const item = activeItems[i];
+      const btn = item && item.btn;
       if (btn && btn.isConnected && btn.style.display !== "none") {
         visibleButtons += 1;
+        continue;
+      }
+      const target = item && item.target;
+      if (item && item.closing) {
+        hidden.push({ target: describeEl(target), reason: "closing" });
+      } else if (!target || !target.isConnected) {
+        hidden.push({ target: describeEl(target), reason: "disconnected" });
+      } else {
+        const rect = target.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) {
+          hidden.push({ target: describeEl(target), reason: "zero_rect" });
+        } else {
+          const cx = rect.left + rect.width / 2;
+          const cy = rect.top + rect.height / 2;
+          if (cx < 0 || cy < 0 || cx > global.innerWidth || cy > global.innerHeight) {
+            hidden.push({ target: describeEl(target), reason: "offscreen" });
+          } else {
+            const blocker = getOccludingElement(target, cx, cy);
+            hidden.push({
+              target: describeEl(target),
+              reason: blocker ? "occluded" : "hidden",
+              by: blocker ? describeEl(blocker) : null
+            });
+          }
+        }
       }
     }
-    return {
+    const info = {
       hostConnected: Boolean(hostEl && hostEl.isConnected),
       hostIsLast: Boolean(hostEl && !hostEl.nextSibling),
       inTopLayer: isHostInTopLayer(),
       totalButtons: activeItems.length,
       visibleButtons
     };
+    if (hidden.length > 0) {
+      info.hidden = hidden;
+    }
+    return info;
   }
 
   global.BFXOverlay = {

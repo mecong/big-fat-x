@@ -79,6 +79,7 @@
     const parts = [
       el.getAttribute("aria-label") || "",
       el.getAttribute("title") || "",
+      el.getAttribute("data-tooltip") || "",
       el.id || "",
       typeof el.className === "string" ? el.className : (el.className && el.className.baseVal) || ""
     ];
@@ -264,6 +265,51 @@
     return "*";
   }
 
+  function getOccludingElement(target, x, y) {
+    if (!target || x < 0 || y < 0 || x > global.innerWidth || y > global.innerHeight) {
+      return null;
+    }
+
+    const root = target.getRootNode && target.getRootNode();
+    let stack = [];
+    if (root && typeof root.elementsFromPoint === "function" && root instanceof ShadowRoot) {
+      stack = root.elementsFromPoint(x, y);
+    } else if (typeof document.elementsFromPoint === "function") {
+      stack = document.elementsFromPoint(x, y);
+    }
+
+    if (!stack || stack.length === 0) return null;
+
+    const topEl = stack.find((el) => el && !isOurHost(el));
+    if (!topEl) return null;
+    if (topEl === target || target.contains(topEl) || topEl.contains(target)) {
+      return null;
+    }
+    if (topEl.shadowRoot && topEl.shadowRoot.contains(target)) {
+      return null;
+    }
+
+    let cur = target;
+    while (cur) {
+      const r = cur.getRootNode && cur.getRootNode();
+      if (r && r.host) {
+        if (r.host === topEl || topEl.contains(r.host)) return null;
+        cur = r.host;
+      } else {
+        break;
+      }
+    }
+
+    return topEl;
+  }
+
+  function isElementOccludedAt(target, x, y) {
+    if (x < 0 || y < 0 || x > global.innerWidth || y > global.innerHeight) {
+      return true;
+    }
+    return Boolean(getOccludingElement(target, x, y));
+  }
+
   NS.dom = {
     normalizeTokenText,
     hasCloseKeyword,
@@ -277,6 +323,8 @@
     collectSearchRoots,
     querySelectorAllInRoots,
     querySelectorAllDeep,
-    getIframeTargetOrigin
+    getIframeTargetOrigin,
+    getOccludingElement,
+    isElementOccludedAt
   };
 })(window);

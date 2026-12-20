@@ -22,7 +22,9 @@
     collectSearchRoots,
     querySelectorAllInRoots,
     querySelectorAllDeep,
-    getIframeTargetOrigin
+    getIframeTargetOrigin,
+    getOccludingElement,
+    isElementOccludedAt
   } = NS.dom;
   const {
     hasScrollLock,
@@ -177,22 +179,35 @@
       }
     }
 
+    const parentControl =
+      el.parentElement && el.parentElement.closest('button, a, [role="button"]');
+    const parentControlAttrs =
+      parentControl && parentControl !== container && container.contains(parentControl)
+        ? getElementAttrs(parentControl, true)
+        : "";
+    const combinedControlAttrs = parentControlAttrs ? `${attrs} ${parentControlAttrs}` : attrs;
+    const normalizedCombinedAttrs = parentControlAttrs
+      ? normalizeTokenText(combinedControlAttrs)
+      : normalizedAttrs;
+    const hasCombinedKeyword =
+      hasKeyword || (parentControlAttrs && hasCloseKeyword(parentControlAttrs));
+
     if (
-      /(?<![\p{L}\p{N}])(?:search|magnify|поиск)(?![\p{L}\p{N}])/iu.test(normalizedAttrs) &&
-      !hasKeyword &&
+      /(?<![\p{L}\p{N}])(?:search|magnify|поиск)(?![\p{L}\p{N}])/iu.test(normalizedCombinedAttrs) &&
+      !hasCombinedKeyword &&
       !hasCloseText
     ) {
       return { score: -1, signals: [], rejectedReason: "search_icon" };
     }
 
     if (
-      (/account|profile|avatar|аккаунт|профиль|conta google|cuenta de google|google apps|settings|настройки|sign in|log in|войти/i.test(
-        attrs
+      (/account|profile|avatar|аккаунт|профиль|conta google|cuenta de google|google apps|settings|настройки|sign in|log in|войти|редактировать|изменить|настроить/i.test(
+        combinedControlAttrs
       ) ||
-        /(?<![\p{L}\p{N}])(?:trash|delete|plus|minus|increment|decrement|add|switch|swap|quantity|qty|stepper|increase|decrease)(?![\p{L}\p{N}])/iu.test(
-          normalizedAttrs
+        /(?<![\p{L}\p{N}])(?:trash|delete|plus|minus|increment|decrement|add|switch|swap|quantity|qty|stepper|increase|decrease|edit|pencil|customize|personalize)(?![\p{L}\p{N}])/iu.test(
+          normalizedCombinedAttrs
         )) &&
-      !hasKeyword &&
+      !hasCombinedKeyword &&
       !hasCloseText
     ) {
       return { score: -1, signals: [], rejectedReason: "non_close_control" };
@@ -351,27 +366,40 @@
 
       if (!cacheHit) {
         const elements = querySelectorAllDeep(container, CANDIDATE_SELECTOR);
+        const passing = [];
 
         elements.forEach((el) => {
           const score = evaluateCandidate(el, containerRect, container, isStrongModal).score;
           if (score >= CONFIG.SCORE_THRESHOLD) {
-            if (!best || score > best.score) {
-              best = { target: el, container, score };
-            } else if (score === best.score) {
-              if (el.contains(best.target)) {
-                best = { target: el, container, score };
-              } else if (
-                !best.target.contains(el) &&
-                el.getBoundingClientRect().right > best.target.getBoundingClientRect().right
-              ) {
-                best = { target: el, container, score };
-              }
-            }
+            passing.push({ target: el, container, score });
           }
         });
 
-        if (best) {
-          best.target = promoteClickableTarget(best.target, container);
+        passing.sort((a, b) => {
+          if (b.score !== a.score) return b.score - a.score;
+          if (a.target.contains(b.target)) return -1;
+          if (b.target.contains(a.target)) return 1;
+          return b.target.getBoundingClientRect().right - a.target.getBoundingClientRect().right;
+        });
+
+        if (passing.length > 0) {
+          const triedTargets = new Set();
+          let fallback = null;
+          for (let j = 0; j < passing.length; j += 1) {
+            const promoted = promoteClickableTarget(passing[j].target, container);
+            if (!promoted || triedTargets.has(promoted)) continue;
+            triedTargets.add(promoted);
+            const candidate = { target: promoted, container, score: passing[j].score };
+            if (!fallback) fallback = candidate;
+            const r = promoted.getBoundingClientRect();
+            const cx = r.left + r.width / 2;
+            const cy = r.top + r.height / 2;
+            if (!isElementOccludedAt(promoted, cx, cy)) {
+              best = candidate;
+              break;
+            }
+          }
+          if (!best) best = fallback;
         }
         containerCache.set(container, {
           ts: now,
@@ -560,6 +588,8 @@
     markAsOverlayFrame: markFrameAsOverlay,
     getOverlayIframes,
     getLastOverlayIframes,
-    getIframeTargetOrigin
+    getIframeTargetOrigin,
+    getOccludingElement,
+    isElementOccludedAt
   };
 })(window);

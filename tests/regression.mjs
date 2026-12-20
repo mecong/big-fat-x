@@ -1177,6 +1177,154 @@ async function main() {
       }
     )) && allPassed;
 
+  allPassed =
+    (await runCase(
+      "39. Google Workspace app launcher (ogs.google.com) edit pencil button produces 0 buttons",
+      async () => {
+        try {
+          await page.evaluate(() => {
+            const launcher = document.createElement("div");
+            launcher.id = "ogsLauncherTest";
+            launcher.style.cssText =
+              "position:fixed;top:54px;right:18px;width:370px;height:570px;z-index:2000;background:#fff;border-radius:16px;";
+            launcher.innerHTML = `
+              <div style="position:relative;padding:16px;">
+                <span style="font-weight:600;">Your favorites</span>
+                <button type="button" class="XOaCHd" aria-label="Edit" style="position:absolute;top:12px;right:16px;width:56px;height:40px;cursor:pointer;">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25z"></path>
+                  </svg>
+                </button>
+              </div>
+            `;
+            document.body.appendChild(launcher);
+          });
+
+          await page.waitForTimeout(350);
+          const count = await getVisibleButtonCount(page);
+          assert(count === 0, `Expected 0 buttons on ogs.google.com edit button, got ${count}`);
+        } finally {
+          await page.evaluate(() => {
+            const el = document.getElementById("ogsLauncherTest");
+            if (el) el.remove();
+          });
+        }
+      }
+    )) && allPassed;
+
+  allPassed =
+    (await runCase(
+      "40. Occluded higher-scoring close wrapper falls back to visible sibling X",
+      async () => {
+        try {
+          await page.evaluate(() => {
+            const player = document.createElement("div");
+            player.id = "hrFloatingPlayerTest";
+            player.style.cssText =
+              "position:fixed;right:10px;bottom:10px;width:400px;height:261px;z-index:5000009;background:#000;";
+            player.innerHTML = `
+              <div style="position:relative;width:100%;height:36px;background:#fff;">
+                <span>Video title</span>
+                <div class="floating-close-button-wrapper" style="position:absolute;top:-4px;right:-6px;width:40px;height:40px;z-index:1;">
+                  <svg width="20" height="20" viewBox="0 0 24 24">
+                    <line x1="6" y1="6" x2="18" y2="18" stroke="#000" stroke-width="2"></line>
+                    <line x1="18" y1="6" x2="6" y2="18" stroke="#000" stroke-width="2"></line>
+                  </svg>
+                </div>
+                <span id="hrTopCloseSpan" tabindex="0" style="position:absolute;top:0;right:0;width:36px;height:36px;z-index:2;background:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;">×</span>
+              </div>
+            `;
+            document.body.appendChild(player);
+            document.getElementById("hrTopCloseSpan").addEventListener("click", () => {
+              player.remove();
+            });
+          });
+
+          const count = await waitForButtonCount(page, 1);
+          assert(count === 1, `Expected 1 visible button after occlusion fallback, got ${count}`);
+
+          const targetId = await page.evaluate(() => {
+            const matches = window.BFXDetector.findCloseButtons(undefined, { bypassCache: true });
+            return matches.length > 0 && matches[0].target ? matches[0].target.id : "";
+          });
+          assert(
+            targetId === "hrTopCloseSpan",
+            `Expected fallback target hrTopCloseSpan, got "${targetId}"`
+          );
+
+          await clickFirstBfxButton(page);
+          await page.waitForTimeout(250);
+          const remaining = await page.locator("#hrFloatingPlayerTest").count();
+          assert(remaining === 0, "Floating player did not close on Big Fat X click");
+        } finally {
+          await page.evaluate(() => {
+            const el = document.getElementById("hrFloatingPlayerTest");
+            if (el) el.remove();
+          });
+        }
+      }
+    )) && allPassed;
+
+  allPassed =
+    (await runCase(
+      "41. Deeply nested Piano paywall (tp-container-inner) is discovered as overlay iframe",
+      async () => {
+        try {
+          const result = await page.evaluate(() => {
+            const parent = document.createElement("div");
+            parent.id = "hrDeepArticleRoot";
+            let cur = parent;
+            // Nest 7 levels deep so collectShallowElements (depth=5) cannot reach it
+            for (let i = 0; i < 7; i += 1) {
+              const next = document.createElement("div");
+              cur.appendChild(next);
+              cur = next;
+            }
+
+            const paywall = document.createElement("div");
+            paywall.id = "piano-paywall";
+            paywall.style.position = "static";
+
+            const inner = document.createElement("div");
+            inner.className = "tp-container-inner";
+            inner.style.cssText =
+              "position: fixed; top: 100px; left: 200px; z-index: 1000; height: 377px; width: 776px;";
+
+            const iframe = document.createElement("iframe");
+            iframe.id = "offer_piano_test";
+            iframe.style.cssText = "border: 0px; width: 776px; height: 377px;";
+            inner.appendChild(iframe);
+            paywall.appendChild(inner);
+            cur.appendChild(paywall);
+            document.body.appendChild(parent);
+
+            const overlayIframes = window.BFXDetector.getOverlayIframes();
+            const diag = window.BFXDetector.getDiagnostics();
+            return {
+              hasIframe: overlayIframes.some((f) => f && f.id === "offer_piano_test"),
+              hasContainer: diag.containers.some(
+                (c) => c.cls && c.cls.includes("tp-container-inner")
+              )
+            };
+          });
+
+          assert(
+            result.hasContainer,
+            "Expected deeply nested .tp-container-inner to appear in diagnostics containers"
+          );
+          assert(
+            result.hasIframe,
+            "Expected #offer_piano_test iframe to be returned by getOverlayIframes()"
+          );
+        } finally {
+          await page.evaluate(() => {
+            const el = document.getElementById("hrDeepArticleRoot");
+            if (el) el.remove();
+          });
+        }
+      }
+    )) && allPassed;
+
   await browser.close();
   process.exit(allPassed ? 0 : 1);
 }
