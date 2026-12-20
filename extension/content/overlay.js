@@ -955,10 +955,7 @@
   }
 
   function getOccludingElement(target, x, y) {
-    if (
-      global.BFXDetector &&
-      typeof global.BFXDetector.getOccludingElement === "function"
-    ) {
+    if (global.BFXDetector && typeof global.BFXDetector.getOccludingElement === "function") {
       return global.BFXDetector.getOccludingElement(target, x, y);
     }
     if (x < 0 || y < 0 || x > global.innerWidth || y > global.innerHeight) {
