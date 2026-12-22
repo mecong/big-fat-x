@@ -16,6 +16,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Split `detector.js` into 5 focused modules (`constants`, `dom`, `containers`, `signals`, `scoring`) and replaced system `zip` in `tools/pack.mjs` with cross-platform `yazl`.
 - Hardened boolean, preset, and hostname validation in `BFXSettings.normalize()`.
 
+## [0.2.1] - 2026-12-22
+
+- Fixed false positives on Google Vids (`docs.google.com`) color picker swatches (`role="gridcell"` + checkmark background image).
+- Improved paywall iframe discovery and occlusion fallback for hidden/covered close buttons.
+- Added Chrome Web Store assets (`store-assets/`, including localized `ru` screenshots).
+- Regression suite expanded to 42 cases.
+
 ## [0.2.0]
 
 - MV3 browser extension for Chrome, Edge, and Firefox (`manifest.json` + store packaging in `tools/pack.mjs`).
