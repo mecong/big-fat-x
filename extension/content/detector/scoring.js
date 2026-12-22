@@ -213,17 +213,41 @@
       return { score: -1, signals: [], rejectedReason: "non_close_control" };
     }
 
+    const role = (el.getAttribute("role") || "").toLowerCase();
+    const selectableAncestor =
+      el.closest &&
+      el.closest(
+        '[role="option"], [role="gridcell"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="radio"], [aria-selected], [aria-checked]'
+      );
+    const isSelectableOption =
+      role === "option" ||
+      role === "gridcell" ||
+      role === "menuitemradio" ||
+      role === "menuitemcheckbox" ||
+      role === "radio" ||
+      el.hasAttribute("aria-selected") ||
+      el.hasAttribute("aria-checked") ||
+      Boolean(
+        selectableAncestor &&
+        selectableAncestor !== container &&
+        container.contains(selectableAncestor)
+      );
+    if (isSelectableOption && !hasCombinedKeyword && !hasCloseText) {
+      return { score: -1, signals: [], rejectedReason: "selectable_option" };
+    }
+
     const tag = el.tagName.toLowerCase();
     const isInteractive =
       tag === "button" ||
       tag === "a" ||
       tag === "input" ||
-      el.getAttribute("role") === "button" ||
+      role === "button" ||
       el.hasAttribute("tabindex") ||
       el.hasAttribute("onclick") ||
       style.cursor === "pointer";
 
-    const hasPseudoClose = hasPseudoOrBgCloseVisual(el, inTopCorner, style, rect);
+    const inTopRight = inTopBand && inRightCorner;
+    const hasPseudoClose = hasPseudoOrBgCloseVisual(el, inTopCorner, style, rect, inTopRight);
     const hasSvg = hasCompactCloseSvg(el);
     const hasImg = hasCompactCloseImg(el);
 
@@ -235,7 +259,6 @@
       return { score: -1, signals: [], rejectedReason: "not_interactive" };
     }
 
-    const inTopRight = inTopBand && inRightCorner;
     const hasCloseSignal =
       hasKeyword || hasCloseText || hasPseudoClose || ((hasSvg || hasImg) && inTopRight);
     if (!hasCloseSignal) {

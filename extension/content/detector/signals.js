@@ -6,6 +6,27 @@
     NS.constants;
   const { normalizeTokenText, hasCloseKeyword, getElementAttrs } = NS.dom;
 
+  const NON_CLOSE_PSEUDO_CHAR_SET = new Set([
+    "✓",
+    "✔",
+    "☑",
+    "•",
+    "·",
+    "+",
+    "−",
+    "-",
+    "▾",
+    "▴",
+    "▸",
+    "◂",
+    "▼",
+    "▲",
+    "▶",
+    "◀",
+    "›",
+    "‹"
+  ]);
+
   function isInsideSearchControl(el) {
     const form = el.closest("form, [role='search']");
     if (
@@ -74,7 +95,13 @@
     return str.replace(/^['"]|['"]$/g, "").trim();
   }
 
-  function hasPseudoOrBgCloseVisual(el, inTopCorner, precomputedStyle, precomputedRect) {
+  function hasPseudoOrBgCloseVisual(
+    el,
+    inTopCorner,
+    precomputedStyle,
+    precomputedRect,
+    inTopRight
+  ) {
     const before = global.getComputedStyle(el, "::before");
     const after = global.getComputedStyle(el, "::after");
     const beforeText = stripQuotes(before.content);
@@ -108,17 +135,19 @@
     const rect = precomputedRect || el.getBoundingClientRect();
     const hasNoText = !(el.textContent || "").trim();
 
+    const allowSingleChar = typeof inTopRight === "boolean" ? inTopRight : inTopCorner;
     if (
-      inTopCorner &&
+      allowSingleChar &&
       hasNoText &&
       rect.width <= 38 &&
       rect.height <= 38 &&
-      (beforeText.length === 1 || afterText.length === 1)
+      ((beforeText.length === 1 && !NON_CLOSE_PSEUDO_CHAR_SET.has(beforeText)) ||
+        (afterText.length === 1 && !NON_CLOSE_PSEUDO_CHAR_SET.has(afterText)))
     ) {
       return true;
     }
 
-    if (inTopCorner && el.children.length === 0 && hasNoText) {
+    if (allowSingleChar && el.children.length === 0 && hasNoText) {
       if (rect.width <= 36 && rect.height <= 36) {
         const bgImg = (precomputedStyle || global.getComputedStyle(el)).backgroundImage || "";
         if (bgImg.startsWith("url(")) {

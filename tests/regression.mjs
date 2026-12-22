@@ -1325,6 +1325,93 @@ async function main() {
       }
     )) && allPassed;
 
+  allPassed =
+    (await runCase(
+      "42. Google Vids color picker swatch (role=gridcell + checkmark bg-image) produces 0 buttons",
+      async () => {
+        try {
+          await page.evaluate(() => {
+            const style = document.createElement("style");
+            style.id = "gVidsColorPickerStyle";
+            style.textContent = `
+              #gVidsColorPicker .swatch {
+                display: inline-block;
+                width: 20px;
+                height: 20px;
+                border-radius: 50%;
+                cursor: pointer;
+                position: relative;
+              }
+              #gVidsColorPicker .swatch-selected-check::before {
+                content: "✓";
+                position: absolute;
+                inset: 0;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 14px;
+              }
+              #gVidsColorPicker .swatch-selected-pua::before {
+                content: "\\e5ca";
+                position: absolute;
+                inset: 0;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+              }
+            `;
+            document.head.appendChild(style);
+
+            const picker = document.createElement("div");
+            picker.id = "gVidsColorPicker";
+            picker.className = "goog-menu docs-material docs-colormenuitems";
+            picker.setAttribute("role", "menu");
+            picker.style.cssText =
+              "position:absolute;top:100px;left:572px;width:243px;height:356px;z-index:1003;background:#fff;box-shadow:0 4px 16px rgba(0,0,0,0.2);padding:12px;box-sizing:border-box;";
+            picker.innerHTML = `
+              <div style="display:flex;gap:16px;height:32px;align-items:center;border-bottom:1px solid #ddd;">
+                <span>Solid</span><span>Gradient</span>
+              </div>
+              <div style="font-size:11px;margin:10px 0 6px;">DEFAULT STYLES</div>
+              <table class="docs-material-colorpalette-table" role="grid" cellspacing="0" cellpadding="0">
+                <tbody class="docs-material-colorpalette-body">
+                  <tr class="docs-material-colorpalette-row" role="row">
+                    <td class="docs-material-colorpalette-cell" role="gridcell" aria-label="Theme Color black">
+                      <div class="swatch" style="background-color:#000;"></div>
+                    </td>
+                    <td class="docs-material-colorpalette-cell docs-material-colorpalette-cell-selected" id="docs-material-colorpalette-cell-33" role="gridcell" aria-selected="true" aria-label="Theme Color white">
+                      <div class="docs-material-colorpalette-colorswatch docs-material-colorpalette-colorswatch-border swatch" title="Theme Color white" style="background-color:rgb(255,255,255);background-image:url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgdmlld0JveD0iMCAwIDQ4IDQ4Ij48cGF0aCBmaWxsPSJub25lIiBkPSJNMSAwaDQ4djQ4SDF6Ii8+PHBhdGggZD0iTTE5IDMyLjM0IDEwLjY2IDI0bC0yLjgzIDIuODNMMTkgMzhsMjQtMjQtMi44My0yLjgzeiIvPjwvc3ZnPg==');"></div>
+                    </td>
+                    <td class="docs-material-colorpalette-cell" role="gridcell" aria-selected="false" aria-label="Theme Color gray">
+                      <div class="swatch swatch-selected-check" style="background:#999;"></div>
+                    </td>
+                    <td class="docs-material-colorpalette-cell" id="docs-material-colorpalette-cell-37" role="gridcell" aria-selected="false" aria-label="Theme Color #ffab40, close to dark yellow 1">
+                      <div class="docs-material-colorpalette-colorswatch swatch" title="Theme Color #ffab40, close to dark yellow 1" style="background-color:rgb(255,171,64);"></div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+              <div style="margin-top:8px;display:flex;gap:8px;">
+                <div class="swatch swatch-selected-pua" tabindex="0" aria-label="Custom" style="background:#fff;border:1px solid #ccc;"></div>
+              </div>
+            `;
+            document.body.appendChild(picker);
+          });
+
+          await page.waitForTimeout(350);
+          const count = await getVisibleButtonCount(page);
+          assert(count === 0, `Expected 0 buttons on Google Vids color picker, got ${count}`);
+        } finally {
+          await page.evaluate(() => {
+            const el = document.getElementById("gVidsColorPicker");
+            if (el) el.remove();
+            const st = document.getElementById("gVidsColorPickerStyle");
+            if (st) st.remove();
+          });
+        }
+      }
+    )) && allPassed;
+
   await browser.close();
   process.exit(allPassed ? 0 : 1);
 }

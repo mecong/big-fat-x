@@ -72,7 +72,7 @@
   ].join(",");
 
   const CLOSE_KEYWORD_RE =
-    /(?<![\p{L}\p{N}])(?:close|dismiss|закрыть|schließen|schliessen|fechar|cerrar|fermer|chiudi|sluiten|zamknij|kapat|btn x|icon x|fa times|icon times|times circle)(?![\p{L}\p{N}])/iu;
+    /(?<![\p{L}\p{N}])(?:close(?!\s+to(?![\p{L}\p{N}]))|dismiss|закрыть|schließen|schliessen|fechar|cerrar|fermer|chiudi|sluiten|zamknij|kapat|btn x|icon x|fa times|icon times|times circle)(?![\p{L}\p{N}])/iu;
   const MODAL_KEYWORD_RE =
     /(?<![\p{L}\p{N}])(?:modal|popup|pop up|dialog|cookie|consent|gdpr|banner|overlay|newsletter|subscribe|drawer|promo|popover|notification|toast|paywall)(?![\p{L}\p{N}])/iu;
   const NON_CLOSE_WIDGET_RE =
