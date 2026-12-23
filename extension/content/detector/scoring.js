@@ -192,6 +192,31 @@
     const hasCombinedKeyword =
       hasKeyword || (parentControlAttrs && hasCloseKeyword(parentControlAttrs));
 
+    const parentIsDisclosure =
+      parentControl &&
+      parentControl !== container &&
+      container.contains(parentControl) &&
+      (parentControl.hasAttribute("aria-expanded") ||
+        parentControl.hasAttribute("aria-pressed") ||
+        (parentControl.hasAttribute("aria-haspopup") &&
+          parentControl.getAttribute("aria-haspopup") !== "false"));
+    const elHasPopup =
+      el.hasAttribute("aria-pressed") ||
+      (el.hasAttribute("aria-haspopup") && el.getAttribute("aria-haspopup") !== "false");
+    if ((elHasPopup || parentIsDisclosure) && !hasCombinedKeyword && !hasCloseText) {
+      return { score: -1, signals: [], rejectedReason: "disclosure_toggle" };
+    }
+
+    const isFullViewportContainer =
+      containerRect.width >= global.innerWidth * 0.88 &&
+      containerRect.height >= global.innerHeight * 0.88;
+    const inHeaderOrToolbar = Boolean(
+      el.closest && el.closest('header, nav, [role="banner"], [role="toolbar"]')
+    );
+    if (isFullViewportContainer && inHeaderOrToolbar && !hasCombinedKeyword && !hasCloseText) {
+      return { score: -1, signals: [], rejectedReason: "in_header_or_toolbar" };
+    }
+
     if (
       /(?<![\p{L}\p{N}])(?:search|magnify|поиск)(?![\p{L}\p{N}])/iu.test(normalizedCombinedAttrs) &&
       !hasCombinedKeyword &&
@@ -201,7 +226,7 @@
     }
 
     if (
-      (/account|profile|avatar|аккаунт|профиль|conta google|cuenta de google|google apps|settings|настройки|sign in|log in|войти|редактировать|изменить|настроить/i.test(
+      (/account|profile|avatar|аккаунт|профиль|conta google|cuenta de google|google apps|settings|настройки|sign in|log in|войти|редактировать|изменить|настроить|more actions|more options|show more|ещё|еще|ask gemini|hide file header|show file header/i.test(
         combinedControlAttrs
       ) ||
         /(?<![\p{L}\p{N}])(?:trash|delete|plus|minus|increment|decrement|add|switch|swap|quantity|qty|stepper|increase|decrease|edit|pencil|customize|personalize)(?![\p{L}\p{N}])/iu.test(

@@ -1412,6 +1412,68 @@ async function main() {
       }
     )) && allPassed;
 
+  allPassed =
+    (await runCase(
+      "43. Google Drive PDF viewer Ask Gemini & Hide file header buttons produce 0 buttons",
+      async () => {
+        try {
+          await page.evaluate(() => {
+            document.body.style.overflow = "hidden";
+            const viewer = document.createElement("div");
+            viewer.id = "gDrivePdfViewerTest";
+            viewer.className = "ndfHFb-c4YZDc-uoC0bf";
+            viewer.style.cssText =
+              "position:fixed;inset:0;width:100vw;height:100vh;z-index:100;background:#1a1a1a;";
+            viewer.innerHTML = `
+              <div style="position:absolute;top:64px;right:12px;display:flex;align-items:center;">
+                <button type="button" aria-label="Hide file header" aria-pressed="false" style="width:36px;height:36px;display:flex;align-items:center;justify-content:center;cursor:pointer;background:transparent;border:0;">
+                  <span aria-hidden="true" class="material-icons-extended VYBDae-Bz112c-kBDsod-Rtc0Jf" style="width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;">
+                    <svg class="Q6yead QJZfhe mig17c" width="24" height="24" viewBox="0 -960 960 960" fill="#fff">
+                      <path d="M480-528 296-344l-56-56 240-240 240 240-56 56-184-184Z"></path>
+                    </svg>
+                  </span>
+                </button>
+              </div>
+              <div style="position:absolute;top:16px;right:100px;">
+                <button type="button" aria-label="Ask Gemini" style="width:32px;height:32px;display:flex;align-items:center;justify-content:center;cursor:pointer;background:transparent;border:0;">
+                  <span aria-hidden="true" class="VYBDae-Bz112c-kBDsod-Rtc0Jf" style="width:22px;height:22px;display:inline-flex;">
+                    <svg width="22" height="22" viewBox="0 -960 960 960" fill="#4285f4">
+                      <path d="M480-80q-6,0-11-4t-7-10q-17-67-51-126T328-328T220-411T94-462q-6-2-10-7t-4-11t4-11t10-7q67-17 126-51t108-83t83-108t51-126q2-6 7-10t11-4t10.5,4t6.5,10q18,67 52,126t83,108t108,83t126,51q6,2 10,7t4,11t-4,11t-10,7q-67,17-126,51T632-328T549-220T498-94q-2,6-7,10t-11,4Z"></path>
+                    </svg>
+                  </span>
+                </button>
+              </div>
+              <div style="position:absolute;top:120px;right:12px;">
+                <button type="button" aria-label="More actions" aria-haspopup="menu" aria-expanded="false" style="width:36px;height:36px;display:flex;align-items:center;justify-content:center;cursor:pointer;background:transparent;border:0;">
+                  <span class="material-icons-extended" style="width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="#fff">
+                      <circle cx="12" cy="5" r="2"></circle>
+                      <circle cx="12" cy="12" r="2"></circle>
+                      <circle cx="12" cy="19" r="2"></circle>
+                    </svg>
+                  </span>
+                </button>
+              </div>
+            `;
+            document.body.appendChild(viewer);
+          });
+
+          await page.waitForTimeout(350);
+          const count = await getVisibleButtonCount(page);
+          assert(
+            count === 0,
+            `Expected 0 buttons on Google Drive PDF viewer toolbar, got ${count}`
+          );
+        } finally {
+          await page.evaluate(() => {
+            const el = document.getElementById("gDrivePdfViewerTest");
+            if (el) el.remove();
+            document.body.style.overflow = "";
+          });
+        }
+      }
+    )) && allPassed;
+
   await browser.close();
   process.exit(allPassed ? 0 : 1);
 }
